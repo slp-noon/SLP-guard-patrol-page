@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#FEEE00">
+<title>SLP Guard Patrol</title>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script>window.Html5Qrcode || document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"><\/script>');</script>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<script>window.jsQR || document.write('<script src="https://unpkg.com/jsqr@1.4.0/dist/jsQR.js"><\/script>');</script>
+<style>
+  :root { --y:#FEEE00; --ink:#1C1B14; --cream:#FFFDF2; --blue:#2445C2; --ok:#12805C; --bad:#C62828; --mut:#6B6957; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; background:var(--y); color:var(--ink); font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  header { display:flex; align-items:center; justify-content:space-between; padding:14px 16px; }
+  .brand { font-weight:900; letter-spacing:.5px; font-size:18px; }
+  .brand small { display:block; font-weight:600; font-size:11px; letter-spacing:1.5px; opacity:.7; }
+  .who { font-size:13px; text-align:right; }
+  .who a { color:var(--ink); }
+  main { padding:0 14px 40px; max-width:520px; margin:0 auto; }
+  .card { background:var(--cream); border-radius:18px; padding:18px; margin:12px 0; box-shadow:0 2px 0 rgba(0,0,0,.08); }
+  h1 { font-size:24px; margin:4px 0 10px; }
+  h2 { font-size:17px; margin:0 0 8px; }
+  label { display:block; font-weight:700; font-size:14px; margin:12px 0 6px; }
+  input, textarea, select { width:100%; font-size:18px; padding:14px; border:2px solid #d9d6c3; border-radius:12px; background:#fff; color:var(--ink); }
+  textarea { min-height:70px; font-size:16px; }
+  .btn { display:block; width:100%; border:0; border-radius:14px; padding:18px; font-size:19px; font-weight:800; margin-top:14px; cursor:pointer; }
+  .btn.main { background:var(--ink); color:var(--y); }
+  .btn.blue { background:var(--blue); color:#fff; }
+  .btn.ghost { background:transparent; color:var(--ink); border:2px solid var(--ink); font-size:16px; padding:14px; }
+  .btn:disabled { opacity:.5; }
+  .link { background:none; border:0; color:var(--ink); text-decoration:underline; font-size:14px; padding:10px 0; cursor:pointer; }
+  .muted { color:var(--mut); font-size:14px; }
+  .err { color:var(--bad); font-weight:700; min-height:20px; margin-top:10px; }
+  #reader { width:100%; border-radius:14px; overflow:hidden; background:#000; min-height:260px; }
+  #reader video { object-fit:cover; }
+  .bar { height:12px; background:#e9e5c8; border-radius:8px; overflow:hidden; margin:8px 0 4px; }
+  .bar i { display:block; height:100%; background:var(--ok); width:0; transition:width .4s; }
+  ol.pts { list-style:none; padding:0; margin:10px 0 0; }
+  ol.pts li { display:flex; align-items:center; gap:10px; padding:10px 6px; border-bottom:1px solid #eee9cf; font-size:15px; }
+  ol.pts li .n { width:30px; height:30px; flex:0 0 30px; border-radius:50%; display:grid; place-items:center; font-weight:800; background:#e9e5c8; }
+  ol.pts li.done .n { background:var(--ok); color:#fff; }
+  ol.pts li.next { background:#fff7b3; border-radius:10px; font-weight:800; }
+  ol.pts li.next .n { background:var(--ink); color:var(--y); }
+  ol.pts li .z { margin-left:auto; font-size:12px; color:var(--mut); }
+  .toast { position:fixed; left:12px; right:12px; top:12px; z-index:50; padding:18px; border-radius:16px; color:#fff; font-size:18px; font-weight:800; text-align:center; box-shadow:0 8px 24px rgba(0,0,0,.25); transform:translateY(-140%); transition:transform .25s; }
+  .toast.show { transform:none; }
+  .toast.ok { background:var(--ok); } .toast.bad { background:var(--bad); }
+  .q { padding:14px 0; border-bottom:1px solid #eee9cf; }
+  .q .t { font-weight:700; }
+  .q .req { color:var(--bad); }
+  .seg { display:flex; gap:8px; margin-top:8px; flex-wrap:wrap; }
+  .seg button { flex:1 1 30%; padding:14px 6px; font-size:16px; font-weight:800; border-radius:12px; border:2px solid #d9d6c3; background:#fff; color:var(--ink); }
+  .seg button.on { background:var(--ink); color:var(--y); border-color:var(--ink); }
+  .seg button.on.flag { background:var(--bad); border-color:var(--bad); color:#fff; }
+  .remark { margin-top:8px; display:none; }
+  .remark.show { display:block; }
+  .sec { margin:18px 0 0; font-size:13px; letter-spacing:1px; text-transform:uppercase; font-weight:900; color:var(--blue); }
+  .big { font-size:56px; font-weight:900; line-height:1; }
+  .center { text-align:center; }
+  .hidden { display:none !important; }
+  .spin { position:fixed; inset:0; background:rgba(254,238,0,.6); display:grid; place-items:center; z-index:40; font-weight:900; font-size:18px; }
+  img.prev { max-width:100%; border-radius:10px; margin-top:8px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">SLP GUARD PATROL<small>SECURITY · LOSS PREVENTION</small></div>
+  <div class="who" id="who"></div>
+</header>
+<div class="toast" id="toast"></div>
+<div class="spin hidden" id="spin">Please wait…</div>
+
+<main>
+  <!-- LOGIN -->
+  <section id="vLogin" class="hidden">
+    <div class="card">
+      <h1>Guard login</h1>
+      <p class="muted">Type your Location ID and your own login code from your supervisor. No email or account needed.</p>
+      <label for="loc">Location ID</label>
+      <input id="loc" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="e.g. WH01" style="font-size:22px;text-align:center;text-transform:uppercase;letter-spacing:2px">
+      <label for="pin">Login code</label>
+      <input id="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="••••••" style="font-size:26px;letter-spacing:6px;text-align:center">
+      <button class="btn main" id="bLogin">LOG IN</button>
+      <div class="err" id="eLogin"></div>
+    </div>
+  </section>
+
+  <!-- DUTY CHECK-IN (live camera only – no upload) -->
+  <section id="vDuty" class="hidden">
+    <div class="card">
+      <h1>Report for duty</h1>
+      <p class="muted" id="dutySub">Stand at the duty point of your location and take a photo now with the live camera. Old or saved photos are not accepted.</p>
+    </div>
+    <div id="dutyBox" style="position:relative;border-radius:14px;overflow:hidden;background:#000;min-height:260px">
+      <video id="dutyVid" playsinline muted autoplay style="width:100%;display:block"></video>
+      <img id="dutyPrev" class="hidden" style="width:100%;display:block" alt="Duty photo">
+    </div>
+    <div class="card">
+      <button class="btn main" id="bDutySnap">📸 TAKE DUTY PHOTO</button>
+      <button class="btn main hidden" id="bDutySend">✔ SUBMIT – START DUTY</button>
+      <button class="btn ghost hidden" id="bDutyRetake">Retake photo</button>
+      <div class="err" id="eDuty"></div>
+    </div>
+  </section>
+
+  <!-- HOME -->
+  <section id="vHome" class="hidden">
+    <div class="card">
+      <h1 id="hello">Hello</h1>
+      <p id="dutyTxt" style="font-weight:700;color:var(--ok)"></p>
+      <p class="muted">Go to <b>checkpoint 1</b> of your route and press start. Scan every QR in order. The patrol closes by itself when all points are scanned.</p>
+      <button class="btn main" id="bStart">▶ START PATROL – SCAN</button>
+    </div>
+  </section>
+
+  <!-- SCAN -->
+  <section id="vScan" class="hidden">
+    <div class="card">
+      <h2 id="routeTitle">Scan checkpoint</h2>
+      <div class="bar"><i id="barFill"></i></div>
+      <div class="muted" id="progTxt">Point the camera at the QR code</div>
+    </div>
+    <div id="reader"></div>
+    <div class="card">
+      <button class="btn blue" id="bPhoto">📷 TAKE PHOTO OF QR INSTEAD</button>
+      <input type="file" id="fPhoto" accept="image/*" capture="environment" class="hidden">
+      <div id="reader-file" class="hidden"></div>
+      <button class="link" id="bManual">Camera not working? Type the code</button>
+      <ol class="pts" id="pts"></ol>
+      <button class="link" id="bEnd">End patrol early (emergency / incident)</button>
+    </div>
+  </section>
+
+  <!-- CHECKLIST -->
+  <section id="vCheck" class="hidden">
+    <div class="card">
+      <h1>Patrol checklist</h1>
+      <p class="muted" id="checkSub">All checkpoints scanned. Answer each question and submit.</p>
+      <div id="qs"></div>
+      <button class="btn main" id="bSubmit">SUBMIT CHECKLIST</button>
+      <div class="err" id="eCheck"></div>
+    </div>
+  </section>
+
+  <!-- DONE -->
+  <section id="vDone" class="hidden">
+    <div class="card center">
+      <div class="big">✔</div>
+      <h1>Patrol submitted</h1>
+      <p id="doneTxt"></p>
+      <button class="btn main" id="bAgain">START NEXT PATROL</button>
+    </div>
+  </section>
+</main>
+
+<script>
+var CP_TOKEN = '<?= cpToken ?>';
+if (CP_TOKEN.indexOf('<' + '?') === 0) CP_TOKEN = ''; // split so the page template does not read it as a code tag
+// Link of the Apps Script web app. Used only when this page is hosted outside Google (for the live camera).
+var API_URL = 'https://script.google.com/macros/s/AKfycbxxzb2SlJmgRZYCRMx1tzTzARZuFL0KZB2hNbmgP3LdUC1RYLuQ7frl4U4NR5oIb_5-/exec';
+var IN_GOOGLE = !!(window.google && google.script && google.script.run);
+if (!IN_GOOGLE && !CP_TOKEN) {
+  var cpm = location.search.match(/[?&]cp=([A-Za-z0-9]+)/);
+  if (cpm) { CP_TOKEN = cpm[1]; try { history.replaceState(null, '', location.pathname); } catch (e) {} }
+}
+var S = { gid:'', pin:'', guard:null, active:null, checklist:null, answers:{}, busy:false, scanner:null, geo:null };
+
+/* ---------- helpers */
+function $(id){ return document.getElementById(id); }
+function api(fn){
+  var args = Array.prototype.slice.call(arguments, 1);
+  if (!IN_GOOGLE) {
+    return fetch(API_URL, { method:'POST', redirect:'follow', headers:{ 'Content-Type':'text/plain;charset=utf-8' }, body: JSON.stringify({ fn:fn, args:args }) })
+      .catch(function(){ throw new Error('No connection. Check the signal and try again.'); })
+      .then(function(r){ if (!r.ok) throw new Error('Server busy (' + r.status + '). Try again.'); return r.json(); })
+      .then(function(j){ if (!j.ok) throw new Error(j.error || 'Server error.'); return j.data; });
+  }
+  return new Promise(function(res, rej){
+    var r = google.script.run.withSuccessHandler(res).withFailureHandler(function(e){ rej(e && e.message ? e : new Error(String(e))); });
+    r[fn].apply(r, args);
+  });
+}
+function show(v){ ['vLogin','vDuty','vHome','vScan','vCheck','vDone'].forEach(function(x){ $(x).classList.toggle('hidden', x !== v); }); window.scrollTo(0,0); }
+function spin(on){ $('spin').classList.toggle('hidden', !on); }
+var toastT;
+function toast(msg, ok){
+  var t = $('toast'); t.textContent = msg; t.className = 'toast show ' + (ok ? 'ok' : 'bad');
+  try { navigator.vibrate && navigator.vibrate(ok ? 120 : [200,100,200]); } catch(e){}
+  clearTimeout(toastT); toastT = setTimeout(function(){ t.className = 'toast'; }, ok ? 2200 : 3800);
+}
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function device(){ return (navigator.userAgent || '').replace(/\s+/g,' ').slice(0,120); }
+function tokenFrom(text){
+  text = String(text || '').trim();
+  var m = text.match(/[?&]cp=([A-Za-z0-9]+)/) || text.match(/^SLPP:([A-Za-z0-9]+)$/i) || text.match(/^([A-Za-z0-9]{8,20})$/);
+  return m ? m[1].toUpperCase() : '';
+}
+function watchGeo(){
+  if (!navigator.geolocation) return;
+  try {
+    navigator.geolocation.watchPosition(function(p){ S.geo = { lat:p.coords.latitude, lng:p.coords.longitude, acc:p.coords.accuracy }; },
+      function(){}, { enableHighAccuracy:true, maximumAge:15000, timeout:20000 });
+  } catch(e){}
+}
+
+/* ---------- login */
+function login(gid, pin, silent){
+  spin(true);
+  return api('apiGuardLogin', gid, pin).then(function(r){
+    spin(false);
+    S.gid = gid; S.pin = pin; S.guard = r.guard; S.active = r.active; S.checklist = r.checklist;
+    S.site = r.site || null; S.dutyRequired = !!r.dutyRequired; S.duty = r.duty || null;
+    localStorage.setItem('slpp_g', JSON.stringify({ gid:gid, pin:pin }));
+    $('who').innerHTML = esc(r.guard.name) + (S.site ? ' · ' + esc(S.site.id) : '') + '<br><a href="#" id="lo">Log out</a>';
+    $('lo').onclick = function(e){ e.preventDefault(); stopCam(); stopDutyCam(); localStorage.removeItem('slpp_g'); location.reload(); };
+    $('hello').textContent = 'Hello, ' + r.guard.name;
+    renderDuty();
+    watchGeo();
+    route();
+    if (CP_TOKEN) { var t = CP_TOKEN; CP_TOKEN = ''; submitScan(t, 'phone camera link'); }
+  }).catch(function(e){
+    spin(false);
+    if (silent) {
+      // forget the saved code only if it is really wrong, not when the network drops
+      if (/wrong location id|wrong login code|enter your|not assigned/i.test(e.message)) localStorage.removeItem('slpp_g');
+      else { $('pin').value = pin; $('loc').value = gid || ''; }
+      show('vLogin');
+    }
+    $('eLogin').textContent = e.message;
+  });
+}
+$('bLogin').onclick = function(){
+  var l = $('loc').value.replace(/\s/g, '').toUpperCase();
+  var p = $('pin').value.replace(/\s/g, '');
+  if (!l) { $('eLogin').textContent = 'Enter your Location ID.'; return; }
+  if (!p) { $('eLogin').textContent = 'Enter your login code.'; return; }
+  try { localStorage.setItem('slpp_loc', l); } catch(e){}
+  $('eLogin').textContent = ''; login(l, p);
+};
+$('loc').addEventListener('keydown', function(e){ if (e.key === 'Enter') $('pin').focus(); });
+$('pin').addEventListener('keydown', function(e){ if (e.key === 'Enter') $('bLogin').click(); });
+
+/* ---------- screen routing */
+function route(){
+  if (S.active && S.active.status === 'Checklist pending' && S.checklist) { stopCam(); renderChecklist(); show('vCheck'); return; }
+  if (S.active) { renderProgress(); show('vScan'); startCam(); return; }
+  stopCam();
+  if (needDuty()) { goDuty(); return; }
+  show('vHome');
+}
+$('bStart').onclick = function(){
+  if (needDuty()) { goDuty(); return; }
+  S.active = null; renderProgress(); show('vScan'); startCam();
+};
+
+/* ---------- duty check-in: photo from the live camera only (no upload), must be taken just now */
+function needDuty(){ return S.dutyRequired && !(S.duty && new Date(S.duty.until) > new Date()); }
+function hhmm(iso){ var d = new Date(iso); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+function renderDuty(){
+  $('dutyTxt').textContent = S.duty ? 'On duty' + (S.site ? ' at ' + S.site.name : '') + ' since ' + hhmm(S.duty.since) + ' · until ' + hhmm(S.duty.until) : '';
+}
+function goDuty(){ stopCam(); $('dutySub').textContent = 'Stand at the duty point of ' + (S.site ? S.site.name : 'your location') + ' and take a photo now with the live camera. Old or saved photos are not accepted.'; show('vDuty'); startDutyCam(); }
+function startDutyCam(){
+  stopDutyCam(); S.dutyShot = null; $('eDuty').textContent = '';
+  $('dutyPrev').classList.add('hidden'); $('dutyVid').classList.remove('hidden');
+  $('bDutySnap').classList.remove('hidden'); $('bDutySend').classList.add('hidden'); $('bDutyRetake').classList.add('hidden');
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { dutyBlocked(); return; }
+  navigator.mediaDevices.getUserMedia({ video:{ facingMode:{ ideal:'environment' }, width:{ ideal:1280 }, height:{ ideal:960 } }, audio:false })
+    .then(function(st){ S.dutyStream = st; var v = $('dutyVid'); v.srcObject = st; var pl = v.play(); if (pl && pl.catch) pl.catch(function(){}); })
+    .catch(dutyBlocked);
+}
+function dutyBlocked(){
+  $('bDutySnap').classList.add('hidden');
+  $('eDuty').textContent = 'Live camera is blocked. Allow the camera for this page (tap the icon next to the address), then reload. The duty photo can only be taken with the live camera.';
+}
+function stopDutyCam(){
+  if (S.dutyStream) { S.dutyStream.getTracks().forEach(function(t){ t.stop(); }); S.dutyStream = null; }
+}
+$('bDutySnap').onclick = function(){
+  var v = $('dutyVid');
+  if (!S.dutyStream || !v.videoWidth) { $('eDuty').textContent = 'Camera not ready yet. Wait a second and try again.'; return; }
+  var k = Math.min(1, 1280 / Math.max(v.videoWidth, v.videoHeight));
+  var c = document.createElement('canvas'); c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k);
+  var x = c.getContext('2d'); x.drawImage(v, 0, 0, c.width, c.height);
+  var at = Date.now(), d = new Date(at);
+  var stamp = (S.site ? S.site.id + ' · ' : '') + (S.guard ? S.guard.name + ' · ' : '') + d.toLocaleDateString() + ' ' + d.toLocaleTimeString();
+  var fs = Math.max(14, Math.round(c.width / 40));
+  x.font = 'bold ' + fs + 'px system-ui,sans-serif'; x.fillStyle = 'rgba(0,0,0,.55)'; x.fillRect(0, c.height - fs * 1.8, c.width, fs * 1.8);
+  x.fillStyle = '#FEEE00'; x.fillText(stamp, fs * 0.6, c.height - fs * 0.6);
+  S.dutyShot = { url: c.toDataURL('image/jpeg', 0.8), at: at };
+  stopDutyCam(); $('eDuty').textContent = '';
+  $('dutyPrev').src = S.dutyShot.url; $('dutyPrev').classList.remove('hidden'); $('dutyVid').classList.add('hidden');
+  $('bDutySnap').classList.add('hidden'); $('bDutySend').classList.remove('hidden'); $('bDutyRetake').classList.remove('hidden');
+};
+$('bDutyRetake').onclick = startDutyCam;
+$('bDutySend').onclick = function(){
+  if (!S.dutyShot) return;
+  if (Date.now() - S.dutyShot.at > 100000) { startDutyCam(); $('eDuty').textContent = 'Photo is too old. Take a new one.'; return; }
+  spin(true); $('bDutySend').disabled = true;
+  api('apiDutyCheckin', S.gid, S.pin, S.dutyShot.url, S.dutyShot.at, S.geo, device()).then(function(r){
+    spin(false); $('bDutySend').disabled = false;
+    S.duty = r.duty; S.dutyShot = null; renderDuty(); toast(r.msg, true); show('vHome');
+  }).catch(function(e){ spin(false); $('bDutySend').disabled = false; $('eDuty').textContent = e.message; });
+};
+$('bAgain').onclick = function(){ S.active = null; S.checklist = null; show('vHome'); };
+
+function renderProgress(){
+  var a = S.active;
+  if (!a) {
+    $('routeTitle').textContent = 'Scan checkpoint 1 to start';
+    $('progTxt').textContent = 'Point the camera at the first QR code of your route';
+    $('barFill').style.width = '0%'; $('pts').innerHTML = '';
+    return;
+  }
+  $('routeTitle').textContent = a.siteName + ' – ' + a.routeName;
+  $('progTxt').textContent = a.scanned + ' of ' + a.total + ' checkpoints scanned';
+  $('barFill').style.width = Math.round(100 * a.scanned / Math.max(1, a.total)) + '%';
+  var nextMarked = false;
+  $('pts').innerHTML = a.points.map(function(p){
+    var cls = p.done ? 'done' : (!nextMarked ? (nextMarked = true, 'next') : '');
+    return '<li class="' + cls + '"><span class="n">' + (p.done ? '✓' : esc(p.seq)) + '</span>' + esc(p.name) +
+           '<span class="z">' + esc(p.zone) + '</span></li>';
+  }).join('');
+}
+
+/* ---------- camera scanning */
+function startCam(){
+  if (S.scanner || typeof Html5Qrcode === 'undefined') return;
+  S.scanner = new Html5Qrcode('reader', { formatsToSupport:[ Html5QrcodeSupportedFormats.QR_CODE ], verbose:false });
+  S.scanner.start({ facingMode:'environment' }, { fps:10, qrbox:function(w,h){ var s = Math.floor(Math.min(w,h)*0.7); return { width:s, height:s }; } },
+    onDecoded, function(){}).catch(function(){
+      S.scanner = null;
+      $('reader').innerHTML = '<div style="color:#fff;padding:40px 16px;text-align:center">Live camera is blocked on this phone.<br>Use <b>TAKE PHOTO OF QR</b> below.</div>';
+    });
+}
+function stopCam(){
+  if (S.scanner) { var sc = S.scanner; S.scanner = null; try { sc.stop().then(function(){ sc.clear(); }).catch(function(){}); } catch(e){} }
+}
+var lastText = '', lastAt = 0;
+function onDecoded(text, method){
+  var now = Date.now();
+  if (S.busy || (text === lastText && now - lastAt < 4000)) return;
+  lastText = text; lastAt = now;
+  var t = tokenFrom(text);
+  if (!t) { toast('Not a patrol QR code', false); return; }
+  submitScan(t, typeof method === 'string' ? method : 'camera');
+}
+$('bPhoto').onclick = function(){ $('fPhoto').click(); };
+$('fPhoto').onchange = function(){
+  var f = this.files[0]; this.value = '';
+  if (!f) return;
+  spin(true);
+  decodePhoto(f).then(function(text){ spin(false); onDecoded(text, 'photo'); })
+   .catch(function(){ spin(false); toast('No QR found in the photo. Hold the phone steady, fill the photo with the QR and try again.', false); });
+};
+/* Phone photos are large (12+ MP) and often blurred or full of screen glare, so try several readers and sizes. */
+function loadImg(file){
+  return new Promise(function(res, rej){ var u = URL.createObjectURL(file), i = new Image(); i.onload = function(){ res(i); }; i.onerror = rej; i.src = u; });
+}
+function decodePhoto(file){
+  return loadImg(file).then(function(img){
+    var W = img.naturalWidth, H = img.naturalHeight;
+    var c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently:true });
+    function draw(max, crop){
+      var sx = 0, sy = 0, sw = W, sh = H;
+      if (crop) { sw = Math.round(W * crop); sh = Math.round(H * crop); sx = Math.round((W - sw) / 2); sy = Math.round((H - sh) / 2); }
+      var k = Math.min(1, max / Math.max(sw, sh));
+      c.width = Math.max(1, Math.round(sw * k)); c.height = Math.max(1, Math.round(sh * k));
+      x.imageSmoothingEnabled = true; x.drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
+    }
+    function viaJsQR(max, crop){
+      return function(){
+        if (!window.jsQR) throw new Error('no jsQR');
+        draw(max, crop);
+        var d = x.getImageData(0, 0, c.width, c.height);
+        var r = jsQR(d.data, d.width, d.height, { inversionAttempts:'attemptBoth' });
+        if (r && r.data) return r.data;
+        throw new Error('not found');
+      };
+    }
+    var chain = Promise.reject(new Error('start'));
+    if ('BarcodeDetector' in window) {
+      chain = chain.catch(function(){
+        return new BarcodeDetector({ formats:['qr_code'] }).detect(img).then(function(r){ if (r && r.length) return r[0].rawValue; throw new Error('not found'); });
+      });
+    }
+    [[1000], [1400], [700], [1000, 0.6], [2000], [500]].forEach(function(a){ chain = chain.catch(viaJsQR(a[0], a[1])); });
+    chain = chain.catch(function(){
+      draw(1200);
+      return new Promise(function(res, rej){
+        c.toBlob(function(b){
+          if (!b || typeof Html5Qrcode === 'undefined') return rej(new Error('not found'));
+          var h = new Html5Qrcode('reader-file');
+          h.scanFile(new File([b], 'qr.jpg', { type:'image/jpeg' }), false)
+            .then(function(t){ try { h.clear(); } catch(e) {} res(t); }, rej);
+        }, 'image/jpeg', 0.92);
+      });
+    });
+    return chain;
+  });
+}
+$('bManual').onclick = function(){
+  var c = prompt('Type the code printed under the QR:');
+  if (c) { var t = tokenFrom(c.replace(/\s/g,'')); if (t) submitScan(t, 'typed code'); else toast('Code not valid', false); }
+};
+
+function submitScan(token, method){
+  S.busy = true; spin(true);
+  api('apiScan', S.gid, S.pin, token, S.geo, device(), method || 'camera').then(function(r){
+    spin(false); S.busy = false;
+    toast(r.msg, r.ok);
+    if (r.needDuty) { S.duty = null; goDuty(); return; }
+    if (r.progress) S.active = r.progress;
+    if (r.checklist) S.checklist = r.checklist;
+    if (r.allDone || r.needChecklist) { stopCam(); S.answers = {}; renderChecklist(); show('vCheck'); return; }
+    if (S.active) { renderProgress(); if ($('vScan').classList.contains('hidden')) { show('vScan'); startCam(); } }
+  }).catch(function(e){ spin(false); S.busy = false; toast(e.message, false); });
+}
+
+$('bEnd').onclick = function(){
+  if (!S.active) { stopCam(); show('vHome'); return; }
+  var why = prompt('Why are you ending the patrol early? (required)');
+  if (!why || !why.trim()) return;
+  spin(true);
+  api('apiEndEarly', S.gid, S.pin, why.trim()).then(function(){
+    spin(false); stopCam(); S.active = null; toast('Patrol ended and reported.', true); show('vHome');
+  }).catch(function(e){ spin(false); toast(e.message, false); });
+};
+
+/* ---------- checklist */
+function isFlag(it, ans){
+  if (!ans || !it.flagIf) return false;
+  var f = it.flagIf.trim();
+  if (it.type === 'NUMBER' && /^[<>]=?\s*-?\d/.test(f)) {
+    var n = Number(ans), lim = Number(f.replace(/[<>=\s]/g,'')); if (isNaN(n)) return false;
+    if (f.indexOf('<=') === 0) return n <= lim; if (f.indexOf('>=') === 0) return n >= lim;
+    return f[0] === '<' ? n < lim : n > lim;
+  }
+  return f.toLowerCase().split('|').map(function(x){ return x.trim(); }).indexOf(String(ans).toLowerCase()) >= 0;
+}
+function renderChecklist(){
+  var a = S.active || {};
+  $('checkSub').textContent = (a.siteName ? a.siteName + ' – ' : '') + 'all ' + (a.total || '') + ' checkpoints scanned. Answer each question and submit.';
+  var sec = '', h = '';
+  (S.checklist || []).forEach(function(it){
+    if (it.section !== sec) { sec = it.section; h += '<div class="sec">' + esc(sec) + '</div>'; }
+    h += '<div class="q" data-id="' + esc(it.id) + '"><div class="t">' + esc(it.q) + (it.required ? ' <span class="req">*</span>' : '') + '</div>';
+    if (it.type === 'YESNO' || it.type === 'CHOICE') {
+      var opts = it.type === 'YESNO' ? ['Yes','No','N/A'] : it.options.split('|');
+      h += '<div class="seg">' + opts.map(function(o){ o = o.trim(); return '<button type="button" data-v="' + esc(o) + '">' + esc(o) + '</button>'; }).join('') + '</div>';
+    } else if (it.type === 'NUMBER') {
+      h += '<input type="number" inputmode="decimal" class="inp">';
+    } else if (it.type === 'PHOTO') {
+      h += '<input type="file" accept="image/*" capture="environment" class="ph"><img class="prev hidden">';
+    } else {
+      h += '<textarea class="inp" placeholder="Type here"></textarea>';
+    }
+    if (it.type !== 'TEXT' && it.type !== 'PHOTO') h += '<textarea class="remark" placeholder="Remark – what did you find / what action taken?"></textarea>';
+    h += '</div>';
+  });
+  $('qs').innerHTML = h; $('eCheck').textContent = '';
+  Array.prototype.forEach.call(document.querySelectorAll('#qs .q'), function(q){
+    var id = q.getAttribute('data-id');
+    var it = S.checklist.filter(function(x){ return x.id === id; })[0];
+    S.answers[id] = S.answers[id] || { id:id, answer:'', comment:'', photo:'' };
+    var rem = q.querySelector('.remark');
+    function setAns(v){
+      S.answers[id].answer = v;
+      var fl = isFlag(it, v);
+      if (rem) rem.classList.toggle('show', fl || !!rem.value);
+      return fl;
+    }
+    Array.prototype.forEach.call(q.querySelectorAll('.seg button'), function(b){
+      b.onclick = function(){
+        Array.prototype.forEach.call(q.querySelectorAll('.seg button'), function(x){ x.classList.remove('on','flag'); });
+        b.classList.add('on'); if (setAns(b.getAttribute('data-v'))) b.classList.add('flag');
+      };
+    });
+    var inp = q.querySelector('.inp'); if (inp) inp.oninput = function(){ setAns(inp.value); };
+    if (rem) rem.oninput = function(){ S.answers[id].comment = rem.value; };
+    var ph = q.querySelector('.ph');
+    if (ph) ph.onchange = function(){
+      var f = ph.files[0]; if (!f) return;
+      shrink(f, function(url){ S.answers[id].photo = url; S.answers[id].answer = 'Photo'; var im = q.querySelector('img'); im.src = url; im.classList.remove('hidden'); });
+    };
+  });
+}
+function shrink(file, cb){
+  var img = new Image(), rd = new FileReader();
+  rd.onload = function(){ img.onload = function(){
+    var m = 1280, w = img.width, h = img.height, k = Math.min(1, m / Math.max(w, h));
+    var c = document.createElement('canvas'); c.width = Math.round(w*k); c.height = Math.round(h*k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); cb(c.toDataURL('image/jpeg', 0.75));
+  }; img.src = rd.result; };
+  rd.readAsDataURL(file);
+}
+$('bSubmit').onclick = function(){
+  var list = S.checklist || [];
+  for (var i = 0; i < list.length; i++) {
+    var it = list[i], a = S.answers[it.id] || {};
+    if (it.required && !a.answer) { $('eCheck').textContent = 'Please answer: ' + it.q; return; }
+    if (isFlag(it, a.answer) && !String(a.comment || '').trim()) { $('eCheck').textContent = 'Add a remark for: ' + it.q; return; }
+  }
+  $('eCheck').textContent = ''; $('bSubmit').disabled = true; spin(true);
+  var payload = list.map(function(it){ return S.answers[it.id] || { id:it.id, answer:'' }; });
+  api('apiSubmitChecklist', S.gid, S.pin, S.active.patrolId, payload).then(function(r){
+    spin(false); $('bSubmit').disabled = false;
+    $('doneTxt').innerHTML = r.points + ' checkpoints · ' + r.duration + ' min · ' + r.issues + ' issue(s) reported<br><b>Patrol score ' + r.score + ' / 100</b>';
+    S.active = null; S.checklist = null; S.answers = {};
+    show('vDone');
+  }).catch(function(e){ spin(false); $('bSubmit').disabled = false; $('eCheck').textContent = e.message; });
+};
+
+/* ---------- start */
+(function(){
+  var saved = null;
+  try { saved = JSON.parse(localStorage.getItem('slpp_g') || 'null'); } catch(e){}
+  try { $('loc').value = localStorage.getItem('slpp_loc') || ''; } catch(e){}
+  if (saved && saved.pin && saved.gid) login(saved.gid, saved.pin, true); else show('vLogin');
+})();
+</script>
+</body>
+</html>
