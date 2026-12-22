@@ -62,6 +62,9 @@
   .center { text-align:center; }
   .hidden { display:none !important; }
   .spin { position:fixed; inset:0; background:rgba(254,238,0,.6); display:grid; place-items:center; z-index:40; font-weight:900; font-size:18px; }
+  .net { display:flex; align-items:center; gap:10px; margin:0 14px; padding:12px 14px; border-radius:12px; background:var(--ink); color:var(--y); font-size:14px; font-weight:700; }
+  .net span { flex:1; } .net button { background:var(--y); color:var(--ink); border:0; border-radius:8px; padding:8px 12px; font-weight:800; font-size:13px; }
+  .net.bad { background:var(--bad); color:#fff; margin-top:8px; }
   img.prev { max-width:100%; border-radius:10px; margin-top:8px; }
 </style>
 </head>
@@ -70,6 +73,8 @@
   <div class="brand">SLP GUARD PATROL<small>SECURITY · LOSS PREVENTION</small></div>
   <div class="who" id="who"></div>
 </header>
+<div class="net hidden" id="net"><span id="netTxt"></span><button id="bSync">SEND NOW</button></div>
+<div class="net bad hidden" id="note"><span id="noteTxt"></span><button id="bNote">OK</button></div>
 <div class="toast" id="toast"></div>
 <div class="spin hidden" id="spin">Please wait…</div>
 
@@ -113,6 +118,7 @@
       <p id="dutyTxt" style="font-weight:700;color:var(--ok)"></p>
       <p class="muted">Go to <b>checkpoint 1</b> of your route and press start. Scan every QR in order. The patrol closes by itself when all points are scanned.</p>
       <button class="btn main" id="bStart">▶ START PATROL – SCAN</button>
+      <p class="muted center" id="offReady"></p>
     </div>
   </section>
 
@@ -173,9 +179,12 @@ function $(id){ return document.getElementById(id); }
 function api(fn){
   var args = Array.prototype.slice.call(arguments, 1);
   if (!IN_GOOGLE) {
-    return fetch(API_URL, { method:'POST', redirect:'follow', headers:{ 'Content-Type':'text/plain;charset=utf-8' }, body: JSON.stringify({ fn:fn, args:args }) })
-      .catch(function(){ throw new Error('No connection. Check the signal and try again.'); })
-      .then(function(r){ if (!r.ok) throw new Error('Server busy (' + r.status + '). Try again.'); return r.json(); })
+    // a weak signal must not leave the guard waiting: give up after a while (a repeated record is never counted twice)
+    var ctl = window.AbortController ? new AbortController() : null;
+    var timer = setTimeout(function(){ if (ctl) ctl.abort(); }, fn === 'apiScan' || fn === 'apiGuardLogin' ? 20000 : 60000);
+    return fetch(API_URL, { method:'POST', redirect:'follow', headers:{ 'Content-Type':'text/plain;charset=utf-8' }, body: JSON.stringify({ fn:fn, args:args }), signal: ctl ? ctl.signal : undefined })
+      .then(function(r){ if (!r.ok) throw new Error('status ' + r.status); return r.json(); })
+      .then(function(j){ clearTimeout(timer); return j; }, function(){ clearTimeout(timer); var e = new Error('No connection. Check the signal and try again.'); e.net = true; throw e; })
       .then(function(j){ if (!j.ok) throw new Error(j.error || 'Server error.'); return j.data; });
   }
   return new Promise(function(res, rej){
@@ -206,17 +215,155 @@ function watchGeo(){
   } catch(e){}
 }
 
+/* ---------- offline mode: with no signal, records are kept on the phone and sent later in the same order */
+var syncing = null, swReady = false;
+function readLS(k, d){ try { return JSON.parse(localStorage.getItem(k) || 'null') || d; } catch(e){ return d; } }
+function loadQ(){ return readLS('slpp_q', []); }
+function mine(ev){ return ev.gid === S.gid && ev.pin === S.pin; }
+function newEvent(type, more){
+  var ev = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), type:type, at:Date.now(), gid:S.gid, pin:S.pin };
+  Object.keys(more || {}).forEach(function(k){ ev[k] = more[k]; });
+  return ev;
+}
+/* false = the phone has no room left, so the record was NOT kept */
+function store(ev){
+  var q = loadQ(); q.push(ev);
+  try { localStorage.setItem('slpp_q', JSON.stringify(q)); } catch(e){ return false; }
+  renderNet(); return true;
+}
+function drop(ids){ localStorage.setItem('slpp_q', JSON.stringify(loadQ().filter(function(ev){ return !ids[ev.id]; }))); }
+/* last known state, so the page can be reopened without signal */
+function keepState(){
+  if (IN_GOOGLE || !S.guard) return;
+  try { localStorage.setItem('slpp_c', JSON.stringify({ gid:S.gid, pin:S.pin, guard:S.guard, site:S.site, dutyRequired:S.dutyRequired, duty:S.duty, active:S.active, checklist:S.checklist, offline:S.offline })); } catch(e){}
+}
+function cached(gid, pin){ var c = readLS('slpp_c', null); return c && c.gid === gid && c.pin === pin && c.offline ? c : null; }
+function setNote(t){ try { localStorage.setItem('slpp_n', JSON.stringify(t)); } catch(e){} renderNet(); }
+function renderNet(){
+  var n = loadQ().length, note = readLS('slpp_n', '');
+  $('net').classList.toggle('hidden', !n);
+  $('netTxt').textContent = syncing ? 'Sending ' + n + ' saved record' + (n > 1 ? 's' : '') + '…' : n + ' record' + (n > 1 ? 's' : '') + ' saved on this phone. Sent automatically when the signal is back.';
+  $('bSync').classList.toggle('hidden', !!syncing);
+  $('note').classList.toggle('hidden', !note); $('noteTxt').textContent = note;
+  $('offReady').textContent = S.offline && swReady ? '✓ This phone is ready to patrol without signal' : '';
+}
+$('bSync').onclick = function(){ sync().then(function(){ if (loadQ().length) toast('Still no connection. Records are safe on this phone.', false); }); };
+$('bNote').onclick = function(){ setNote(''); };
+function sync(){
+  if (syncing) return syncing;
+  if (IN_GOOGLE || !loadQ().length) return Promise.resolve();
+  var users = [];
+  loadQ().forEach(function(ev){ var k = JSON.stringify([ev.gid, ev.pin]); if (users.indexOf(k) < 0) users.push(k); });
+  syncing = users.reduce(function(p, k){ return p.then(function(){ return sendUser(JSON.parse(k)); }); }, Promise.resolve())
+    .catch(function(){}).then(function(){ syncing = null; renderNet(); });
+  renderNet();
+  return syncing;
+}
+function sendUser(u){
+  function left(){ return loadQ().filter(function(ev){ return ev.gid === u[0] && ev.pin === u[1]; }); }
+  var list = left().slice(0, 5).map(function(ev){ var o = {}; Object.keys(ev).forEach(function(k){ if (k !== 'gid' && k !== 'pin') o[k] = ev[k]; }); return o; });
+  if (!list.length) return;
+  return api('apiSync', u[0], u[1], list, Date.now(), device()).then(function(r){
+    var gone = {}, some = false, retry = false;
+    r.results.forEach(function(x){
+      if (x.retry) { retry = true; return; }
+      gone[x.id] = 1; some = true;
+      if (!x.ok) setNote('A saved record was refused: ' + x.msg);
+      if (x.ok && x.score !== undefined && x.score !== null) {
+        toast('Saved patrol sent. Score ' + x.score + ' / 100', true);
+        if (!$('vDone').classList.contains('hidden')) showDone(x);
+      }
+    });
+    drop(gone);
+    if (left().length) return some && !retry ? sendUser(u) : undefined;
+    if (u[0] === S.gid && u[1] === S.pin) applyState(r.state);
+  }, function(e){ if (!e.net) setNote('Saved records could not be sent: ' + e.message + ' Tell your supervisor.'); });
+}
+/* the server's view replaces the phone's once everything is sent; a checklist being filled in is not touched */
+function applyState(st){
+  S.active = st.active; S.duty = st.duty; if (st.checklist) S.checklist = st.checklist;
+  keepState(); renderDuty();
+  var pending = S.active && S.active.status === 'Checklist pending';
+  function on(v){ return !$(v).classList.contains('hidden'); }
+  if (on('vScan')) { if (pending) { S.answers = {}; route(); } else renderProgress(); }
+  else if (on('vCheck')) { if (!pending) route(); }
+  else if ((on('vHome') || on('vDone')) && S.active) { S.answers = {}; route(); }
+}
+function sha(t){
+  return crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)).then(function(b){
+    return Array.prototype.map.call(new Uint8Array(b), function(x){ return ('0' + x.toString(16)).slice(-2); }).join('');
+  });
+}
+/* same checks as the server, done on the phone */
+function offlineScan(ev){
+  return sha(ev.token).then(function(h){
+    var route_ = null, pt = null, O = S.offline;
+    O.routes.forEach(function(r){ r.points.forEach(function(p){ if (p.h === h) { route_ = r; pt = p; } }); });
+    if (!pt) return { ok:false, msg:'No signal, and this QR code is not a checkpoint of this location.' };
+    if (O.gpsRequired && !ev.geo) return { ok:false, msg:'Location is off. Turn on location and allow it for this app.' };
+    var a = S.active;
+    if (a && a.status === 'Checklist pending') return { ok:false, msg:'All points are done. Please fill and submit the checklist first.', allDone:true };
+    if (!a) {
+      if (needDuty()) return { ok:false, msg:'Report for duty first. The duty photo needs signal.', needDuty:true };
+      if (Number(pt.seq) !== Number(route_.points[0].seq)) return { ok:false, msg:'Start the patrol at checkpoint 1: ' + route_.points[0].name };
+      a = { patrolId:'', routeId:route_.id, status:'In progress', siteName:S.site ? S.site.name : '', routeName:route_.name, total:route_.points.length, scanned:0,
+            points:route_.points.map(function(p){ return { seq:p.seq, name:p.name, zone:p.zone, done:false }; }) };
+    } else {
+      a = JSON.parse(JSON.stringify(a));
+      if (a.routeId !== route_.id) return { ok:false, msg:'This QR belongs to another route. Finish your current patrol first.' };
+    }
+    var next = a.points.filter(function(p){ return !p.done; })[0];
+    var me = a.points.filter(function(p){ return Number(p.seq) === Number(pt.seq); })[0];
+    if (!me || !next) return { ok:false, msg:'The route has changed. Move to a place with signal and scan again.' };
+    if (me.done) return { ok:false, msg:'Already scanned: ' + me.name + '. Go to checkpoint ' + next.seq + ': ' + next.name };
+    if (O.strict && next !== me) return { ok:false, msg:'Wrong order. Go to checkpoint ' + next.seq + ': ' + next.name };
+    ev.start = !S.active;
+    if (!store(ev)) return { ok:false, msg:'This phone has no storage left. Move to a place with signal and scan again.' };
+    me.done = true; a.scanned++;
+    var all = a.scanned >= a.total;
+    if (all) { a.status = 'Checklist pending'; S.checklist = O.checklist; }
+    S.active = a;
+    return { ok:true, allDone:all, msg:'Saved on phone. ' + (all ? 'All ' + a.total + ' checkpoints done. Now fill the checklist.' : 'Checkpoint ' + pt.seq + ' of ' + a.total + ': ' + pt.name) };
+  });
+}
+/* use the phone's storage when there is no signal, or when older records still wait (the order must stay right) */
+function mustStore(){ return !IN_GOOGLE && !!S.offline && (navigator.onLine === false || loadQ().some(mine)); }
+window.addEventListener('online', function(){ sync(); });
+document.addEventListener('visibilitychange', function(){ if (!document.hidden) sync(); });
+setInterval(function(){ if (navigator.onLine !== false) sync(); }, 20000);
+if (!IN_GOOGLE && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(function(){});
+  navigator.serviceWorker.ready.then(function(){ swReady = true; renderNet(); });
+}
+
 /* ---------- login */
 function login(gid, pin, silent){
   spin(true);
-  return api('apiGuardLogin', gid, pin).then(function(r){
+  return sync().then(function(){ return api('apiGuardLogin', gid, pin); }).then(function(r){
+    // records still waiting on this phone are newer than what the server knows
+    var c = loadQ().some(function(ev){ return ev.gid === gid && ev.pin === pin; }) ? cached(gid, pin) : null;
+    if (c) { r.active = c.active; r.checklist = c.checklist; }
+    return r;
+  }, function(e){
+    var c = e.net ? cached(gid, pin) : null;
+    if (!c) throw e;
+    toast('No signal. Records will be saved on this phone.', true);
+    return c;
+  }).then(function(r){
     spin(false);
+    S.offline = r.offline || null;
     S.gid = gid; S.pin = pin; S.guard = r.guard; S.active = r.active; S.checklist = r.checklist;
     S.site = r.site || null; S.dutyRequired = !!r.dutyRequired; S.duty = r.duty || null;
     localStorage.setItem('slpp_g', JSON.stringify({ gid:gid, pin:pin }));
     $('who').innerHTML = esc(r.guard.name) + (S.site ? ' · ' + esc(S.site.id) : '') + '<br><a href="#" id="lo">Log out</a>';
-    $('lo').onclick = function(e){ e.preventDefault(); stopCam(); stopDutyCam(); localStorage.removeItem('slpp_g'); location.reload(); };
+    $('lo').onclick = function(e){
+      e.preventDefault();
+      var n = loadQ().length;
+      if (n && !confirm(n + ' record(s) are not sent yet. They stay on this phone and are sent when the signal is back. Without signal you cannot log in again. Log out?')) return;
+      stopCam(); stopDutyCam(); localStorage.removeItem('slpp_g'); localStorage.removeItem('slpp_c'); location.reload();
+    };
     $('hello').textContent = 'Hello, ' + r.guard.name;
+    keepState(); renderNet();
     renderDuty();
     watchGeo();
     route();
@@ -302,7 +449,7 @@ $('bDutySend').onclick = function(){
   spin(true); $('bDutySend').disabled = true;
   api('apiDutyCheckin', S.gid, S.pin, S.dutyShot.url, S.dutyShot.at, S.geo, device()).then(function(r){
     spin(false); $('bDutySend').disabled = false;
-    S.duty = r.duty; S.dutyShot = null; renderDuty(); toast(r.msg, true); show('vHome');
+    S.duty = r.duty; S.dutyShot = null; keepState(); renderDuty(); toast(r.msg, true); show('vHome');
   }).catch(function(e){ spin(false); $('bDutySend').disabled = false; $('eDuty').textContent = e.message; });
 };
 $('bAgain').onclick = function(){ S.active = null; S.checklist = null; show('vHome'); };
@@ -409,12 +556,16 @@ $('bManual').onclick = function(){
 
 function submitScan(token, method){
   S.busy = true; spin(true);
-  api('apiScan', S.gid, S.pin, token, S.geo, device(), method || 'camera').then(function(r){
+  var ev = newEvent('scan', { token:token, geo:S.geo, method:method || 'camera' });
+  var job = mustStore() ? offlineScan(ev)
+    : api('apiScan', S.gid, S.pin, token, S.geo, device(), ev.method, ev.id).catch(function(e){ if (e.net && S.offline) return offlineScan(ev); throw e; });
+  job.then(function(r){
     spin(false); S.busy = false;
     toast(r.msg, r.ok);
     if (r.needDuty) { S.duty = null; goDuty(); return; }
     if (r.progress) S.active = r.progress;
     if (r.checklist) S.checklist = r.checklist;
+    keepState(); if (navigator.onLine !== false) sync();
     if (r.allDone || r.needChecklist) { stopCam(); S.answers = {}; renderChecklist(); show('vCheck'); return; }
     if (S.active) { renderProgress(); if ($('vScan').classList.contains('hidden')) { show('vScan'); startCam(); } }
   }).catch(function(e){ spin(false); S.busy = false; toast(e.message, false); });
@@ -425,8 +576,11 @@ $('bEnd').onclick = function(){
   var why = prompt('Why are you ending the patrol early? (required)');
   if (!why || !why.trim()) return;
   spin(true);
-  api('apiEndEarly', S.gid, S.pin, why.trim()).then(function(){
-    spin(false); stopCam(); S.active = null; toast('Patrol ended and reported.', true); show('vHome');
+  var ev = newEvent('end', { reason:why.trim() });
+  function keep(){ if (!store(ev)) throw new Error('This phone has no storage left. Try again with signal.'); return true; }
+  (mustStore() ? Promise.resolve().then(keep) : api('apiEndEarly', S.gid, S.pin, ev.reason).then(function(){ return false; }, function(e){ if (e.net && S.offline) return keep(); throw e; })).then(function(kept){
+    spin(false); stopCam(); S.active = null; keepState(); toast(kept ? 'Patrol ended. Saved on phone, sent when the signal is back.' : 'Patrol ended and reported.', true); show('vHome');
+    if (kept && navigator.onLine !== false) sync();
   }).catch(function(e){ spin(false); toast(e.message, false); });
 };
 
@@ -497,6 +651,10 @@ function shrink(file, cb){
   }; img.src = rd.result; };
   rd.readAsDataURL(file);
 }
+function showDone(r){
+  $('doneTxt').innerHTML = r ? esc(r.points) + ' checkpoints · ' + esc(r.duration) + ' min · ' + esc(r.issues) + ' issue(s) reported<br><b>Patrol score ' + esc(r.score) + ' / 100</b>'
+    : '<b>Saved on this phone.</b><br>It is sent automatically when the signal is back. Keep this page open or open it again later.';
+}
 $('bSubmit').onclick = function(){
   var list = S.checklist || [];
   for (var i = 0; i < list.length; i++) {
@@ -506,11 +664,14 @@ $('bSubmit').onclick = function(){
   }
   $('eCheck').textContent = ''; $('bSubmit').disabled = true; spin(true);
   var payload = list.map(function(it){ return S.answers[it.id] || { id:it.id, answer:'' }; });
-  api('apiSubmitChecklist', S.gid, S.pin, S.active.patrolId, payload).then(function(r){
+  var ev = newEvent('check', { answers:payload });
+  function keep(){ if (!store(ev)) throw new Error('This phone has no storage left for the checklist. Stay on this page and submit again with signal.'); return null; }
+  (mustStore() ? Promise.resolve().then(keep) : api('apiSubmitChecklist', S.gid, S.pin, S.active.patrolId, payload, ev.id).catch(function(e){ if (e.net && S.offline) return keep(); throw e; })).then(function(r){
     spin(false); $('bSubmit').disabled = false;
-    $('doneTxt').innerHTML = r.points + ' checkpoints · ' + r.duration + ' min · ' + r.issues + ' issue(s) reported<br><b>Patrol score ' + r.score + ' / 100</b>';
-    S.active = null; S.checklist = null; S.answers = {};
+    showDone(r);
+    S.active = null; S.checklist = null; S.answers = {}; keepState();
     show('vDone');
+    if (!r && navigator.onLine !== false) sync();
   }).catch(function(e){ spin(false); $('bSubmit').disabled = false; $('eCheck').textContent = e.message; });
 };
 
@@ -519,6 +680,7 @@ $('bSubmit').onclick = function(){
   var saved = null;
   try { saved = JSON.parse(localStorage.getItem('slpp_g') || 'null'); } catch(e){}
   try { $('loc').value = localStorage.getItem('slpp_loc') || ''; } catch(e){}
+  renderNet();
   if (saved && saved.pin && saved.gid) login(saved.gid, saved.pin, true); else show('vLogin');
 })();
 </script>
