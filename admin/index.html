@@ -21,6 +21,10 @@
   .brand small { display:block; font-size:11px; letter-spacing:1.5px; font-weight:700; opacity:.7; }
   .filters { display:flex; gap:10px; align-items:end; flex-wrap:wrap; margin-left:auto; }
   .repf { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:12px; } .repf label { font-size:11px; font-weight:800; letter-spacing:.5px; display:block; margin-bottom:3px; } .repf input, .repf select { width:100%; padding:9px 10px; border:2px solid var(--ink); border-radius:10px; font-size:16px; background:#fff; color:var(--ink); }
+  .dd { position:relative; } .dd summary { list-style:none; cursor:pointer; border:2px solid var(--ink); border-radius:10px; padding:10px 36px 10px 12px; background:#fff; font-size:16px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .dd summary::-webkit-details-marker { display:none; }
+  .dd summary::after { content:''; position:absolute; right:15px; top:17px; width:8px; height:8px; border:solid var(--ink); border-width:0 2px 2px 0; transform:rotate(45deg); } .dd[open] summary::after { transform:rotate(225deg); top:21px; } .dd summary:focus-visible { outline:3px solid var(--blue); outline-offset:2px; }
+  .ddp { position:absolute; z-index:30; left:0; right:0; margin-top:4px; background:#fff; border:2px solid var(--ink); border-radius:10px; box-shadow:0 8px 24px rgba(28,27,20,.18); padding:6px; } .ddl { max-height:264px; overflow:auto; } .ddp input[type=search] { width:100%; margin-bottom:6px; }
+  .ddp label { display:flex; gap:9px; align-items:center; padding:9px 8px; border-radius:7px; cursor:pointer; margin:0; font:inherit; font-size:14px; letter-spacing:0; text-transform:none; color:var(--ink); } .ddp label:hover { background:#F7F5E8; } .ddp label.hidden { display:none; } .ddp input[type=checkbox] { width:18px; height:18px; flex:none; margin:0; accent-color:var(--ink); } .ddall { border-bottom:1px solid var(--line); }
   .repc { display:flex; flex-wrap:wrap; gap:8px 18px; align-items:center; margin:14px 0; } .repc label { display:flex; gap:6px; align-items:center; padding:4px 0; } .repc input { width:18px; height:18px; accent-color:var(--ink); }
   .filters label { font-size:11px; font-weight:800; letter-spacing:.5px; display:block; }
   .filters input, .filters select { padding:8px 10px; border:2px solid var(--ink); border-radius:10px; font-size:14px; background:#fff; }
@@ -191,11 +195,9 @@
   <section class="view hidden" id="vGuards"><div id="fxGrd"></div><div class="panel" id="grdRoot"><h3>Guard performance</h3><div class="sub">Click a name to open that guard’s folder</div><div id="tGuards"></div></div></section>
   <section class="view hidden" id="vPatrols"><div class="panel"><h3>All patrols</h3><div class="sub">Click a patrol to see the route taken, time between points and the checklist</div><div id="tPatrols"></div></div></section>
   <section class="view hidden" id="vDuty"><div class="panel"><h3>Shifts</h3><div class="sub">A shift starts with the live duty photo and ends with a live selfie holding the ID card when the guard logs out. Open the photos to check the place and the card. The app cannot check these by itself.</div><div id="tDuty"></div></div></section>
-  <section class="view hidden" id="vRep"><div class="panel"><h3>Reports</h3><div class="sub">Choose the period, sites and guards. Look at the report here, then download it to send.</div>
-    <div class="chips" id="rQuick" style="margin:12px 0"><button class="b light sm" data-q="today">Today</button><button class="b light sm" data-q="yday">Yesterday</button><button class="b light sm" data-q="month">This month</button></div>
-    <div class="repf"><div><label for="rFrom">FROM DATE AND TIME</label><input type="datetime-local" id="rFrom"></div><div><label for="rTo">TO DATE AND TIME</label><input type="datetime-local" id="rTo"></div></div>
-    <div class="repc" id="rSites" role="group" aria-label="Sites"></div>
-    <div class="repc" id="rGuards" role="group" aria-label="Guards"></div>
+  <section class="view hidden" id="vRep"><div class="panel" style="overflow:visible"><h3>Reports</h3><div class="sub">Choose the period, sites and guards. Look at the report here, then download it to send.</div>
+    <div class="repf"><div><label for="rFrom">FROM DATE AND TIME</label><input type="datetime-local" id="rFrom"></div><div><label for="rTo">TO DATE AND TIME</label><input type="datetime-local" id="rTo"></div>
+      <div><label id="rSitesL">SITES</label><div id="rSites"></div></div><div><label id="rGuardsL">GUARDS</label><div id="rGuards"></div></div></div>
     <div class="repc" id="rType" role="radiogroup" aria-label="Report"><b>Report</b><label><input type="radio" name="rType" id="rtExec" checked> <span><b>Executive overview</b> – short, sites side by side, for higher management</span></label><label><input type="radio" name="rType" id="rtFull"> <span><b>Ground level</b> – everything, shift by shift and round by round</span></label></div>
     <div class="repc hidden" id="rDet"><b>Include</b><label><input type="checkbox" id="rcShifts" checked> Shifts</label><label><input type="checkbox" id="rcRounds" checked> Rounds</label><label><input type="checkbox" id="rcProblems" checked> Missed points and checklist problems</label><label><input type="checkbox" id="rcPhotos" checked> Photos</label><label><input type="checkbox" id="rcMaps" checked> Route maps and scans</label></div>
     <label for="rNote" style="display:block;font-weight:700;margin:6px 0 4px">Your comments for the report (optional)</label><textarea id="rNote" rows="3" maxlength="2000" style="width:100%;font:inherit;padding:10px;border:2px solid var(--ink);border-radius:10px;margin-bottom:12px" placeholder="For example: Al Quoz is in its pilot."></textarea>
@@ -431,7 +433,7 @@ function load(quiet){
     fillSelect('fSite', d.sites.map(function(s){ return [s.SiteID, s.SiteName]; }), 'All sites');
     fillSelect('fGuard', d.guards.map(function(g){ return [g.GuardID, g.Name + ' (' + g.GuardID + ')']; }), 'All guards');
     repList('rSites', 'Sites', d.sites.map(function(s){ return [s.SiteID, s.SiteName]; })); repList('rGuards', 'Guards', d.guards.map(function(g){ return [g.GuardID, g.Name]; }));
-    if (!$('rFrom').value) repQuick('today');
+    if (!$('rFrom').value) repToday();
     fillSelect('qRoute', d.routes.map(function(r){ var s = d.sites.filter(function(x){ return x.SiteID === r.SiteID; })[0]; return [r.RouteID, (s ? s.SiteName : r.SiteID) + ' – ' + r.RouteName]; }), 'All routes');
     render(); if (quiet) window.scrollTo(0, y);
   }).catch(function(e){ if (my !== LOADS) return; $('bLoad').textContent = 'LOAD';
@@ -495,7 +497,7 @@ var SIG = '', POLL = 0, TODAY = '';
 /* the app stays open after midnight: go on to the new day, unless other dates were chosen */
 function newDay(){
   var t = ymd(new Date()), old = TODAY; if (!old || t === old) return false;
-  TODAY = t; if ($('rFrom').value === old + 'T00:00' && $('rTo').value === old + 'T23:59') repQuick('today');
+  TODAY = t; if ($('rFrom').value === old + 'T00:00' && $('rTo').value === old + 'T23:59') repToday();
   if (CUR || $('fFrom').value !== old || $('fTo').value !== old) return false;
   $('fFrom').value = $('fTo').value = t; load(true); loadWeeks(); return true;
 }
@@ -1085,28 +1087,36 @@ function ofSite(d, site){
 }
 
 /* ---------- Reports page: any period, site and guard */
-function repQuick(q){
-  var t = ymd(new Date()), r = { today:[t, t], yday:[addDays(t, -1), addDays(t, -1)], month:[t.slice(0, 8) + '01', t] }[q];
-  $('rFrom').value = r[0] + 'T00:00'; $('rTo').value = r[1] + 'T23:59'; $('rMsg').textContent = '';
-}
-$('rQuick').onclick = function(e){ var q = e.target.getAttribute('data-q'); if (q) repQuick(q); };
+/* the period starts as today; the user sets the rest */
+function repToday(){ var t = ymd(new Date()); $('rFrom').value = t + 'T00:00'; $('rTo').value = t + 'T23:59'; }
 /* tick boxes for sites and guards; test ones start unticked, and "All" leaves them out */
 function repList(id, title, items){
   var box = $(id), sig = JSON.stringify(items), on = {}, old = {};
   if (box._sig === sig) return;
   box.querySelectorAll('[data-id]').forEach(function(c){ old[c.getAttribute('data-id')] = c.checked; });
   box._sig = sig; box._items = items;
-  box.innerHTML = '<b>' + title + '</b><label><input type="checkbox" data-all="1"> <b>All ' + title.toLowerCase() + '</b></label>' + items.map(function(x){
-    var demo = isDemo(x), c = x[0] in old ? old[x[0]] : !demo;
-    return '<label><input type="checkbox" data-id="' + esc(x[0]) + '"' + (demo ? ' data-demo="1"' : '') + (c ? ' checked' : '') + '> ' + esc(x[1]) + (demo && !/test/i.test(x[1]) ? ' (test)' : '') + '</label>'; }).join('');
-  box.onchange = function(e){ var t = e.target; if (t.getAttribute('data-all')) box.querySelectorAll('[data-id]').forEach(function(c){ c.checked = t.checked && !c.getAttribute('data-demo'); }); repAll(box); if (id === 'rSites') repType(box.querySelector('[data-all]').checked); };
+  var one = title.toLowerCase(), open = box.querySelector('details[open]') ? ' open' : '';
+  box.innerHTML = '<details class="dd"' + open + '><summary aria-labelledby="' + id + 'L ' + id + 'T"><span id="' + id + 'T"></span></summary><div class="ddp">' +
+    (items.length > 8 ? '<input type="search" placeholder="Search ' + one + '" aria-label="Search ' + one + '">' : '') +
+    '<label class="ddall"><input type="checkbox" data-all="1"> <b>All ' + one + '</b></label><div class="ddl" role="group" aria-label="' + title + '">' + items.map(function(x){
+      var demo = isDemo(x), c = x[0] in old ? old[x[0]] : !demo;
+      return '<label><input type="checkbox" data-id="' + esc(x[0]) + '"' + (demo ? ' data-demo="1"' : '') + (c ? ' checked' : '') + '> <span>' + esc(x[1]) + (demo && !/test/i.test(x[1]) ? ' (test)' : '') + '</span></label>'; }).join('') + '</div></div></details>';
+  box.oninput = function(e){ if (e.target.type !== 'search') return; var q = e.target.value.trim().toLowerCase(); box.querySelectorAll('.ddl label').forEach(function(l){ l.classList.toggle('hidden', l.textContent.toLowerCase().indexOf(q) < 0); }); };
+  box.onchange = function(e){ var t = e.target; if (t.type !== 'checkbox') return; if (t.getAttribute('data-all')) box.querySelectorAll('[data-id]').forEach(function(c){ c.checked = t.checked && !c.getAttribute('data-demo'); }); repAll(box); if (id === 'rSites') repType(box.querySelector('[data-all]').checked); };
   repAll(box);
 }
 /* all sites: overview for management; chosen sites: everything. The user can switch */
 function repType(exec){ $(exec ? 'rtExec' : 'rtFull').checked = true; $('rDet').classList.toggle('hidden', exec); }
 $('rType').onchange = function(){ repType($('rtExec').checked); };
 function isDemo(x){ return /^demo\d|\bdemo\b/i.test(x[0] + ' ' + x[1]); }
-function repAll(box){ var r = [].slice.call(box.querySelectorAll('[data-id]:not([data-demo])')); box.querySelector('[data-all]').checked = r.length > 0 && r.every(function(c){ return c.checked; }); }
+function repAll(box){
+  var r = [].slice.call(box.querySelectorAll('[data-id]:not([data-demo])')); box.querySelector('[data-all]').checked = r.length > 0 && r.every(function(c){ return c.checked; });
+  var w = box.id === 'rSites' ? 'site' : 'guard', t; try { t = repPick(box.id, w).name; } catch(e) { t = 'Choose ' + w + 's'; }
+  $(box.id + 'T').textContent = t;
+}
+/* a click outside, or Escape, closes the lists */
+document.addEventListener('click', function(e){ document.querySelectorAll('.dd[open]').forEach(function(d){ if (!d.contains(e.target)) d.open = false; }); });
+document.addEventListener('keydown', function(e){ var d = e.key === 'Escape' && document.querySelector('.dd[open]'); if (d) { d.open = false; d.querySelector('summary').focus(); } });
 function repPick(id, word){
   var box = $(id), ids = [].map.call(box.querySelectorAll('[data-id]:checked'), function(c){ return c.getAttribute('data-id'); }), names = (box._items || []).filter(function(x){ return ids.indexOf(x[0]) >= 0; }).map(function(x){ return x[1]; });
   if (!ids.length) throw new Error('Choose at least one ' + word + '.');
