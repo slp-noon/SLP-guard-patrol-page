@@ -188,15 +188,19 @@
     </div>
   </section>
   <section class="view hidden" id="vSites"><div class="panel"><h3>Sites</h3><div class="sub">Click a column to sort</div><div id="tSites"></div></div></section>
-  <section class="view hidden" id="vGuards"><p id="repBar" class="hidden" style="margin:0 0 12px"></p><div id="fxGrd"></div><div class="panel" id="grdRoot"><h3>Guard performance</h3><div class="sub">Click a name to open that guard’s folder</div><div id="tGuards"></div></div></section>
+  <section class="view hidden" id="vGuards"><div id="fxGrd"></div><div class="panel" id="grdRoot"><h3>Guard performance</h3><div class="sub">Click a name to open that guard’s folder</div><div id="tGuards"></div></div></section>
   <section class="view hidden" id="vPatrols"><div class="panel"><h3>All patrols</h3><div class="sub">Click a patrol to see the route taken, time between points and the checklist</div><div id="tPatrols"></div></div></section>
   <section class="view hidden" id="vDuty"><div class="panel"><h3>Shifts</h3><div class="sub">A shift starts with the live duty photo and ends with a live selfie holding the ID card when the guard logs out. Open the photos to check the place and the card. The app cannot check these by itself.</div><div id="tDuty"></div></div></section>
-  <section class="view hidden" id="vRep"><div class="panel"><h3>Make your own report</h3><div class="sub">Choose the period, the site and the guard, then download. Shifts and rounds are picked by their start time.</div>
-    <div class="chips" id="rQuick" style="margin:12px 0"><button class="b light sm" data-q="today">Today</button><button class="b light sm" data-q="yday">Yesterday</button><button class="b light sm" data-q="week">This week</button><button class="b light sm" data-q="lweek">Last week</button><button class="b light sm" data-q="month">This month</button></div>
-    <div class="repf"><div><label for="rFrom">FROM DATE AND TIME</label><input type="datetime-local" id="rFrom"></div><div><label for="rTo">TO DATE AND TIME</label><input type="datetime-local" id="rTo"></div>
-      <div><label for="rSite">SITE</label><select id="rSite"><option value="">All sites</option></select></div><div><label for="rGuard">GUARD</label><select id="rGuard"><option value="">All guards</option></select></div></div>
-    <div class="repc"><b>What to include</b><label><input type="checkbox" id="rcShifts" checked> Shifts</label><label><input type="checkbox" id="rcRounds" checked> Rounds and scores</label><label><input type="checkbox" id="rcProblems" checked> Missed points and checklist problems</label><label><input type="checkbox" id="rcPhotos"> Photos</label><label><input type="checkbox" id="rcMaps"> Route maps and scans</label></div>
-    <button class="b" id="bRepPdf">DOWNLOAD PDF</button> <button class="b light" id="bRepXls">DOWNLOAD EXCEL</button><p id="rMsg" role="status" style="margin:12px 0 0;font-weight:700"></p></div></section>
+  <section class="view hidden" id="vRep"><div class="panel"><h3>Reports</h3><div class="sub">Choose the period, sites and guards. Look at the report here, then download it to send.</div>
+    <div class="chips" id="rQuick" style="margin:12px 0"><button class="b light sm" data-q="today">Today</button><button class="b light sm" data-q="yday">Yesterday</button><button class="b light sm" data-q="month">This month</button></div>
+    <div class="repf"><div><label for="rFrom">FROM DATE AND TIME</label><input type="datetime-local" id="rFrom"></div><div><label for="rTo">TO DATE AND TIME</label><input type="datetime-local" id="rTo"></div></div>
+    <div class="repc" id="rSites" role="group" aria-label="Sites"></div>
+    <div class="repc" id="rGuards" role="group" aria-label="Guards"></div>
+    <div class="repc" id="rType" role="radiogroup" aria-label="Report"><b>Report</b><label><input type="radio" name="rType" id="rtExec" checked> <span><b>Executive overview</b> – short, sites side by side, for higher management</span></label><label><input type="radio" name="rType" id="rtFull"> <span><b>Ground level</b> – everything, shift by shift and round by round</span></label></div>
+    <div class="repc hidden" id="rDet"><b>Include</b><label><input type="checkbox" id="rcShifts" checked> Shifts</label><label><input type="checkbox" id="rcRounds" checked> Rounds</label><label><input type="checkbox" id="rcProblems" checked> Missed points and checklist problems</label><label><input type="checkbox" id="rcPhotos" checked> Photos</label><label><input type="checkbox" id="rcMaps" checked> Route maps and scans</label></div>
+    <label for="rNote" style="display:block;font-weight:700;margin:6px 0 4px">Your comments for the report (optional)</label><textarea id="rNote" rows="3" maxlength="2000" style="width:100%;font:inherit;padding:10px;border:2px solid var(--ink);border-radius:10px;margin-bottom:12px" placeholder="For example: Al Quoz is in its pilot."></textarea>
+    <button class="b" id="bRepShow">SHOW REPORT</button> <button class="b light" id="bRepPdf">DOWNLOAD PDF</button> <button class="b light" id="bRepXls">DOWNLOAD EXCEL</button><p id="rDir" class="hidden" style="margin:12px 0 0">Files are saved in: <b id="rDirT">Downloads</b> <button class="b light sm" id="bDir">CHOOSE FOLDER</button></p><p id="rMsg" role="status" style="margin:12px 0 0;font-weight:700"></p></div>
+    <div class="panel hidden" id="rBox"><iframe id="rView" title="Report" sandbox="allow-same-origin allow-popups" style="width:100%;min-width:720px;height:600px;border:0;background:#fff"></iframe></div></section>
   <section class="view hidden" id="vCps"><div class="panel"><h3>Checkpoints</h3><div class="sub">How often each point was scanned, missed or reached too fast</div><div id="tCps"></div></div></section>
   <section class="view hidden" id="vChk"><div id="fxChk"></div><div id="chkRoot">
     <div class="panel"><h3>Checklist analysis</h3><div class="sub">Per question: how often it was flagged</div><div id="tChkQ"></div></div>
@@ -289,13 +293,12 @@ $('bIn').onclick = function(){
 $('apin').addEventListener('keydown', function(e){ if (e.key === 'Enter') $('bIn').click(); });
 function start(){
   $('login').classList.add('hidden'); $('app').classList.remove('hidden');
-  var ws = weekOf(ymd(new Date()));
-  $('fFrom').value = ws; $('fTo').value = addDays(ws, 6);
+  $('fFrom').value = $('fTo').value = TODAY = ymd(new Date());
   load(); loadWeeks();
 }
 (function(){ var p = IN_GOOGLE && sessionStorage.getItem('slpp_a'); if (p) { api('apiAdminLogin', p).then(function(){ PIN = p; start(); }).catch(function(){}); } })();
 
-/* ---------- offline copy (GitHub page only): the last 2 weeks, encrypted with the PIN, kept on this device */
+/* ---------- offline copy (GitHub page only): the last 14 days, encrypted with the PIN, kept on this device */
 var KEEP_MS = 14 * 864e5;
 function store(mode, f){
   return new Promise(function(res, rej){
@@ -323,8 +326,8 @@ function openCopy(pin){
   });
 }
 function keepCopy(){
-  var pin = PIN, from = addDays(weekOf(ymd(new Date())), -7), to = addDays(from, 13);
-  return Promise.all([remote('apiAdminData', [pin, from, to]), remote('apiAdminWeeks', [pin]), KEY || makeKey(pin, crypto.getRandomValues(new Uint8Array(16)))]).then(function(r){
+  var pin = PIN, to = ymd(new Date()), from = addDays(to, -13);
+  return Promise.all([remote('apiAdminData', [pin, from, to]), remote('apiAdminWeeks', [pin, true]), KEY || makeKey(pin, crypto.getRandomValues(new Uint8Array(16)))]).then(function(r){
     if (PIN !== pin) return; // logged out meanwhile
     var c = { at:Date.now(), from:from, to:to, data:r[0], weeks:{ sites:r[1].sites, weeks:r[1].weeks.filter(function(x){ return x.week >= from && x.week <= to; }) } }, iv = crypto.getRandomValues(new Uint8Array(12));
     KEY = r[2];
@@ -416,7 +419,7 @@ if (!IN_GOOGLE) {
 });
 
 /* ---------- data */
-$('bLoad').onclick = function(){ if (!IN_GOOGLE) { if (LIVE) { FRESH = Date.now(); keepCopy(); } else refresh(); } if (CUR && ($('fFrom').value !== CUR.week || $('fTo').value !== addDays(CUR.week, 6))) CUR = null; load(); loadWeeks(); if (!$('vLoc').classList.contains('hidden')) go('vOver'); };
+$('bLoad').onclick = function(){ if (!IN_GOOGLE) { if (LIVE) { FRESH = Date.now(); keepCopy(); } else refresh(); } if (CUR && ($('fFrom').value !== CUR.week || $('fTo').value !== CUR.week)) CUR = null; load(); loadWeeks(); if (!$('vLoc').classList.contains('hidden')) go('vOver'); };
 $('fSite').onchange = $('fGuard').onchange = function(){ if (CUR && $('fSite').value !== CUR.site) CUR = null; if (D) render(); if (!$('vLoc').classList.contains('hidden')) go('vOver'); };
 var LOADS = 0, SHOWN = null;
 function load(quiet){
@@ -427,7 +430,7 @@ function load(quiet){
     var y = window.scrollY; D = d; PRES = d.presence || PRES; SIG = sigOf(PRES); $('bLoad').textContent = 'LOAD'; SHOWN = { from:$('fFrom').value, to:$('fTo').value, cur:CUR && { site:CUR.site, week:CUR.week } };
     fillSelect('fSite', d.sites.map(function(s){ return [s.SiteID, s.SiteName]; }), 'All sites');
     fillSelect('fGuard', d.guards.map(function(g){ return [g.GuardID, g.Name + ' (' + g.GuardID + ')']; }), 'All guards');
-    fillSelect('rSite', d.sites.map(function(s){ return [s.SiteID, s.SiteName]; }), 'All sites'); fillSelect('rGuard', d.guards.map(function(g){ return [g.GuardID, g.Name + ' (' + g.GuardID + ')']; }), 'All guards');
+    repList('rSites', 'Sites', d.sites.map(function(s){ return [s.SiteID, s.SiteName]; })); repList('rGuards', 'Guards', d.guards.map(function(g){ return [g.GuardID, g.Name]; }));
     if (!$('rFrom').value) repQuick('today');
     fillSelect('qRoute', d.routes.map(function(r){ var s = d.sites.filter(function(x){ return x.SiteID === r.SiteID; })[0]; return [r.RouteID, (s ? s.SiteName : r.SiteID) + ' – ' + r.RouteName]; }), 'All routes');
     render(); if (quiet) window.scrollTo(0, y);
@@ -488,11 +491,18 @@ function renderPres(){
   });
 }
 /* The open app asks every 30 seconds, on return to the app and on every page change. When a shift or patrol started or ended, all pages are loaded again. */
-var SIG = '', POLL = 0;
-function sigOf(p){ return ((p && p.rep) || '') + JSON.stringify(((p && p.list) || []).map(function(x){ return [x.GuardID, x.duty && [x.duty.since, x.duty.end, x.duty.rounds], x.patrol && x.patrol.status]; })); }
+var SIG = '', POLL = 0, TODAY = '';
+/* the app stays open after midnight: go on to the new day, unless other dates were chosen */
+function newDay(){
+  var t = ymd(new Date()), old = TODAY; if (!old || t === old) return false;
+  TODAY = t; if ($('rFrom').value === old + 'T00:00' && $('rTo').value === old + 'T23:59') repQuick('today');
+  if (CUR || $('fFrom').value !== old || $('fTo').value !== old) return false;
+  $('fFrom').value = $('fTo').value = t; load(true); loadWeeks(); return true;
+}
+function sigOf(p){ return JSON.stringify(((p && p.list) || []).map(function(x){ return [x.GuardID, x.duty && [x.duty.since, x.duty.end, x.duty.rounds], x.patrol && x.patrol.status]; })); }
 function poll(gap){
   if (!PIN || !LIVE || !D || BUSY || document.hidden || Date.now() - POLL < (gap || 0)) return;
-  POLL = Date.now();
+  POLL = Date.now(); if (newDay()) return;
   api('apiAdminPresence', PIN).then(function(p){
     if (!p || !LIVE || !PIN) return;
     PRES = p; renderPres(); renderKpis();
@@ -519,11 +529,6 @@ function shiftText(d, day){ // "Dec 23 09:10 PM to 09:14 PM"; day = the day is a
   var t = function(v){ return day ? tm(v) : dtm(v); }, end = d.EndTime, same = end && dayAt(end) === dayAt(d.Timestamp);
   return t(d.Timestamp) + (end ? ' to ' + (same ? tm(end) : dtm(end)) + ' (' + hrs(new Date(end) - new Date(d.Timestamp)) + ')' : shiftState(d) === 'On duty' ? ', still on duty' : ', no logout');
 }
-/* the PDF of this guard, location and day in Google Drive */
-function repLink(d, t){
-  var id = d.SiteID + '|' + d.GuardID + '|' + dayAt(d.Timestamp), r = (D.reports || []).filter(function(x){ return x.id === id; })[0];
-  return r ? '<a href="' + esc(r.link) + '" target="_blank" rel="noopener">' + t + '</a>' : '';
-}
 function shiftState(d){ var s = shiftsOf(D.duty, [], []).filter(function(x){ return x.d.DutyID === d.DutyID; })[0]; return s ? s.state : ''; }
 /* one line for a location: who is on duty, or the last shift there */
 function locShift(id){
@@ -540,9 +545,9 @@ function renderDutyList(){
   var rows = viewShifts().reverse().map(function(s){
     var d = s.d, pill = s.state === 'Ended' ? '<span class="pill p-ok">✓ Ended</span>' : s.state === 'On duty' ? '<span class="pill p-mut">… On duty</span>' : '<span class="pill p-warn">! No logout</span>';
     return { c:[esc(d.GuardName), esc(d.SiteName), dtm(d.Timestamp), d.EndTime ? dtm(d.EndTime) : '–', d.EndTime ? hrs(s.ms) : '–', pill, s.rounds + (s.planned ? ' of ' + s.planned : ''), s.first == null ? '–' : s.first + ' min',
-      link(d.PhotoLink, 'Start photo'), d.EndTime && !d.EndPhotoLink ? '<span class="pill p-bad">! missing</span>' : link(d.EndPhotoLink, 'End selfie'), repLink(d, 'Report') || '–', [shiftPlace(d) || '–', shiftPlace(d, 1) || '–'].join(' / '), esc([d.Note, d.EndNote].filter(Boolean).join(' · '))] };
+      link(d.PhotoLink, 'Start photo'), d.EndTime && !d.EndPhotoLink ? '<span class="pill p-bad">! missing</span>' : link(d.EndPhotoLink, 'End selfie'), [shiftPlace(d) || '–', shiftPlace(d, 1) || '–'].join(' / '), esc([d.Note, d.EndNote].filter(Boolean).join(' · '))] };
   });
-  $('tDuty').innerHTML = rows.length ? table(['Guard','Site','Shift start','Shift end','Hours','Status','Rounds done','First round after','Start photo','End selfie + ID','Daily report','Distance from site, start / end','Note'], rows, [], 'duty') : '<div class="empty">No shifts in this period</div>';
+  $('tDuty').innerHTML = rows.length ? table(['Guard','Site','Shift start','Shift end','Hours','Status','Rounds done','First round after','Start photo','End selfie + ID','Distance from site, start / end','Note'], rows, [], 'duty') : '<div class="empty">No shifts in this period</div>';
 }
 
 function closed(p){ return p.Status !== 'In progress' && p.Status !== 'Checklist pending'; }
@@ -701,8 +706,6 @@ function renderGuards(){
     return { c:[lamp(k) + fxLink('grd', { guard:k }, x.p.GuardName), esc(k), z.length, z.length ? shiftText(z[z.length - 1].d) : '–', en.length ? r1(en.reduce(function(a, s){ return a + s.ms / 36e5; }, 0)) : '–', x.n, x.closed ? pct(x.done, x.closed) + '%' : '–', x.score.length ? scorePill(Math.round(avg(x.score))) : '–',
       x.dur.length ? r1(avg(x.dur)) : '–', x.missed, x.ooo, x.rej, x.fast, x.gps, x.issues, dtm(x.last)] };
   });
-  $('repBar').classList.toggle('hidden', !D.reportFolder);
-  if (D.reportFolder) $('repBar').innerHTML = '<a href="' + esc(D.reportFolder) + '" target="_blank" rel="noopener"><b>Open the daily reports folder in Google Drive</b></a>';
   $('tGuards').innerHTML = rows.length ? table(['Guard','ID','Shifts','Last shift','Hours','Patrols','Completion','Avg score','Avg min','Missed pts','Out of order','Refused scans','Too fast','GPS flags','Issues reported','Last patrol'], rows, [0,0,1,0,1,1,1,1,1,1,1,1,1,1,1,0], 'guards') : '<div class="empty">No guards</div>';
 }
 function renderPatrols(){
@@ -780,10 +783,9 @@ function renderFx(k){
   /* where you are */
   var up = {}, cr = [i ? fxLink(k, {}, k === 'chk' ? 'All locations' : 'All guards') : '<b>' + (k === 'chk' ? 'All locations' : 'All guards') + '</b>'];
   order.slice(0, i).forEach(function(l, n){ up[l] = path[l]; cr.push(n === i - 1 ? '<b>' + esc(fxName(l, path[l])) + '</b>' : fxLink(k, up, fxName(l, path[l]))); });
-  var wk = weekOf(from) === from && addDays(from, 6) === to;
   var h = '<div class="fxh"><div><div>' + cr.join(' › ') + '</div><h2>' + (i ? esc(fxName(order[i-1], path[order[i-1]])) : k === 'chk' ? 'Patrol folders by location' : 'Patrol folders by guard') + '</h2><div class="sb">' +
     (i === 3 ? plural(ps.length, 'patrol') + ', newest first' : 'Open a ' + { site:'location', day:'day', guard:'guard' }[order[i]] + ' folder' ) + '</div></div>' +
-    '<div class="wk"><button class="b sm" data-wk="-7" aria-label="Previous week">‹</button><span>' + (wk ? weekName(from) : md(from) + ' to ' + md(to)) + '</span><button class="b sm" data-wk="7" aria-label="Next week">›</button></div></div>';
+    '<div class="wk"><button class="b sm" data-wk="-1" aria-label="Previous day">‹</button><span>' + (from === to ? dayName(from) : md(from) + ' to ' + md(to)) + '</span><button class="b sm" data-wk="1" aria-label="Next day">›</button></div></div>';
   if (i === 3) { box.innerHTML = h + shiftsHtml(sh) + logsHtml(k, ps); if (box.offsetParent) drawLogs(k); return; }
 
   var l = order[i], keys = [], today = ymd(new Date());
@@ -810,7 +812,7 @@ function renderFx(k){
         (k === 'chk' && inside ? '<span class="pill p-mut">' + plural(inside, 'guard') + '</span>' : '') + (open ? '<span class="pill p-mut">' + open + ' in progress</span>' : '') +
         (bad ? '<span class="pill p-bad">! ' + plural(bad, 'checklist problem') + '</span>' : '<span class="pill p-ok">✓ No checklist problems</span>') + (chk ? '<span class="pill p-warn">! ' + chk + ' to check</span>' : '') + '</div>'
       : '<div class="st" style="margin-bottom:0">No patrols ' + (l === 'day' ? 'on this day' : 'in this period') + '</div>') + zt + '</button>';
-  }).join('') + '</div>' : '<div class="panel empty">No patrols in this period. Use the arrows above to see another week.</div>');
+  }).join('') + '</div>' : '<div class="panel empty">No patrols in this period. Use the arrows above to see another day.</div>');
 }
 
 function resPill(s){
@@ -821,7 +823,7 @@ function shiftsHtml(sh){
   if (!sh.length) return '';
   return '<div class="panel" style="margin:0 0 12px"><h3>' + (sh.length === 1 ? 'Shift' : 'Shifts') + '</h3>' + sh.slice().reverse().map(function(s){ var d = s.d;
     return '<p style="margin:6px 0 0">' + shiftText(d, true) + ' · ' + s.rounds + (s.planned ? ' of ' + s.planned : '') + ' rounds' + (d.PhotoLink ? ' · <a href="' + esc(d.PhotoLink) + '" target="_blank" rel="noopener">start photo</a>' : '') +
-      (d.EndPhotoLink ? ' · <a href="' + esc(d.EndPhotoLink) + '" target="_blank" rel="noopener">end selfie</a>' : d.EndTime ? ' · <b>end selfie missing</b>' : '') + (repLink(d, 1) ? ' · <b>' + repLink(d, 'daily report (PDF)') + '</b>' : '') + '</p>'; }).join('') + '</div>';
+      (d.EndPhotoLink ? ' · <a href="' + esc(d.EndPhotoLink) + '" target="_blank" rel="noopener">end selfie</a>' : d.EndTime ? ' · <b>end selfie missing</b>' : '') + '</p>'; }).join('') + '</div>';
 }
 function logsHtml(k, ps){
   if (!ps.length) return '<div class="panel empty">No patrols in this folder</div>';
@@ -857,8 +859,8 @@ function drawLogs(k){
 }
 document.addEventListener('click', function(e){
   var b = e.target.closest('[data-fx],[data-wk],[data-tog]'); if (!b) return;
-  if (b.hasAttribute('data-wk')) { // one week back or forward, Friday to Thursday
-    var ws = addDays(weekOf($('fFrom').value), num(b.getAttribute('data-wk'))); $('fFrom').value = ws; $('fTo').value = addDays(ws, 6); if (CUR) CUR.week = ws; load(); return;
+  if (b.hasAttribute('data-wk')) { // one day back or forward
+    var k = num(b.getAttribute('data-wk')), ws = addDays($(k > 0 ? 'fTo' : 'fFrom').value, k); $('fFrom').value = $('fTo').value = ws; if (CUR) CUR.week = ws; load(); return;
   }
   if (b.hasAttribute('data-tog')) {
     var el = b.closest('.log'), id = b.getAttribute('data-tog'), k = b.closest('#fxChk') ? 'chk' : 'grd', on = FXO[id] = !FXO[id], bd = el.querySelector('.bd');
@@ -986,51 +988,50 @@ function drawMap(sc, pts, box, reg){
   }).catch(function(){ if (document.body.contains(holder)) holder.innerHTML = '<div class="empty">The map could not load. Check the internet connection, or use “Open in Google Maps”.</div>'; });
 }
 
-/* ---------- locations, then weeks (Friday to Thursday) */
+/* ---------- locations, then days (x.week holds the day) */
 var W = null, LOC = '', CUR = null;
 function pd(s){ var a = String(s).slice(0,10).split('-'); return new Date(+a[0], a[1] - 1, +a[2]); }
 function addDays(s, n){ var d = pd(s); d.setDate(d.getDate() + n); return ymd(d); }
-function weekOf(s){ return addDays(s, -((pd(s).getDay() + 2) % 7)); }
 function gb(s, o){ return pd(s).toLocaleDateString('en-GB', o); }
 function md(s){ return pd(s).toLocaleDateString('en-US', { month:'short', day:'2-digit' }); }
-function weekName(ws){ return md(ws) + ' to ' + md(addDays(ws, 6)); }
+function dayName(s){ return gb(s, { weekday:'short' }) + ' ' + gb(s, { day:'numeric', month:'short' }); }
 function siteOf(id){ return ((W && W.sites) || (D && D.sites) || []).filter(function(s){ return s.SiteID === id; })[0] || { SiteID:id, SiteName:id }; }
 function go(v){ document.querySelector('#nav button[data-v="' + v + '"]').click(); }
 
 function loadWeeks(){
-  return api('apiAdminWeeks', PIN).then(function(w){
+  return api('apiAdminWeeks', PIN, true).then(function(w){
     W = w; fillSelect('fSite', w.sites.map(function(s){ return [s.SiteID, s.SiteName]; }), 'All sites'); renderLoc();
   }).catch(function(e){ $('locBox').innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; });
 }
 function renderLoc(){
   if (!W) return;
-  var now = weekOf(ymd(new Date())), of = function(id){ return W.weeks.filter(function(x){ return x.site === id; }).sort(function(a,b){ return a.week < b.week ? 1 : -1; }); };
+  var now = ymd(new Date()), of = function(id){ return W.weeks.filter(function(x){ return x.site === id; }).sort(function(a,b){ return a.week < b.week ? 1 : -1; }); };
   if (!LOC) {
     var h = '<div class="kpis locs">' + W.sites.map(function(s){
       var l = of(s.SiteID), t = l.filter(function(x){ return x.week === now; })[0], last = l[0] && l[0].last;
       return '<button class="kpi loc" data-loc="' + esc(s.SiteID) + '"><div class="l">' + esc(s.SiteID) + (s.City ? ' · ' + esc(s.City) : '') + '</div><div class="nm">' + esc(s.SiteName) + '</div>' +
-        '<div class="row"><span><b>' + (t ? t.n : 0) + '</b>patrols this week</span><span><b>' + (t && t.closed ? pct(t.done, t.closed) + '%' : '–') + '</b>completed</span><span><b>' + (t && t.closed ? Math.round(t.score / t.closed) : '–') + '</b>avg score</span></div>' +
-        '<div class="s" style="margin-bottom:4px">' + locShift(s.SiteID) + '</div><div class="s">' + (last ? 'Last patrol ' + dtm(last) : 'No patrols yet') + ' · ' + l.length + (l.length === 1 ? ' week' : ' weeks') + ' of records</div></button>';
+        '<div class="row"><span><b>' + (t ? t.n : 0) + '</b>patrols today</span><span><b>' + (t && t.closed ? pct(t.done, t.closed) + '%' : '–') + '</b>completed</span><span><b>' + (t && t.closed ? Math.round(t.score / t.closed) : '–') + '</b>avg score</span></div>' +
+        '<div class="s" style="margin-bottom:4px">' + locShift(s.SiteID) + '</div><div class="s">' + (last ? 'Last patrol ' + dtm(last) : 'No patrols yet') + ' · ' + l.length + (l.length === 1 ? ' day' : ' days') + ' of records</div></button>';
     }).join('') + '</div>' + (W.sites.length ? '' : '<div class="empty">No locations yet. Add them in the Sites tab of the sheet.</div>');
     if ($('locBox').getAttribute('data-h') !== h || !$('locBox').querySelector('.locs')) { $('locBox').innerHTML = h; $('locBox').setAttribute('data-h', h); } // only when something changed, so a tap is never lost
     return;
   }
   var s = siteOf(LOC), l = of(LOC);
   $('locBox').innerHTML = '<div class="panel" style="margin-top:0"><div class="crumb"><button class="lnk" data-back="1">All locations</button> › <b>' + esc(s.SiteName) + '</b> (' + esc(LOC) + ')</div>' +
-    '<p id="locNow" style="margin:4px 0 8px">' + locShift(LOC) + '</p><div class="sub">One row per week, Friday to Thursday. Open a week to see its patrols, or download it.</div>' +
-    (l.length ? '<table><tr><th>Week</th><th class="n">Patrols</th><th class="n">Completed</th><th class="n">Avg score</th><th class="n">Missed points</th><th class="n">Too fast</th><th class="n">Refused</th><th class="n">Issues</th><th>Last patrol</th><th></th></tr>' + l.map(function(x){
-      return '<tr><td><button class="lnk" data-open="' + x.week + '"><b>' + weekName(x.week) + '</b></button> ' + pd(x.week).getFullYear() + (x.week === now ? ' <span class="pill p-mut">this week</span>' : '') + '</td><td class="n">' + x.n + '</td><td class="n">' + (x.closed ? pct(x.done, x.closed) + '%' : '–') +
+    '<p id="locNow" style="margin:4px 0 8px">' + locShift(LOC) + '</p><div class="sub">One row per day. Open a day to see its patrols, or download it.</div>' +
+    (l.length ? '<table><tr><th>Day</th><th class="n">Patrols</th><th class="n">Completed</th><th class="n">Avg score</th><th class="n">Missed points</th><th class="n">Too fast</th><th class="n">Refused</th><th class="n">Issues</th><th>Last patrol</th><th></th></tr>' + l.map(function(x){
+      return '<tr><td><button class="lnk" data-open="' + x.week + '"><b>' + dayName(x.week) + '</b></button> ' + pd(x.week).getFullYear() + (x.week === now ? ' <span class="pill p-mut">today</span>' : '') + '</td><td class="n">' + x.n + '</td><td class="n">' + (x.closed ? pct(x.done, x.closed) + '%' : '–') +
         '</td><td class="n">' + (x.closed ? scorePill(Math.round(x.score / x.closed)) : '–') + '</td><td class="n">' + x.missed + '</td><td class="n">' + x.fast + '</td><td class="n">' + x.refused + '</td><td class="n">' + x.issues + '</td><td>' + dtm(x.last) +
         '</td><td style="white-space:nowrap"><button class="b sm" data-rep="' + x.week + '">REPORT</button> <button class="b light sm" data-xls="' + x.week + '">EXCEL</button></td></tr>';
     }).join('') + '</table>' : '<div class="empty">No patrols recorded at this location yet</div>') + '</div>';
 }
 function openWeek(site, ws){
-  $('fSite').value = site; $('fGuard').value = ''; $('fFrom').value = ws; $('fTo').value = addDays(ws, 6);
+  $('fSite').value = site; $('fGuard').value = ''; $('fFrom').value = $('fTo').value = ws;
   CUR = { site:site, week:ws }; go('vOver'); load();
 }
 function renderCrumb(){
   $('crumb').classList.toggle('hidden', !CUR);
-  if (CUR) $('crumb').innerHTML = '<div class="crumb"><button class="lnk" data-back="1">All locations</button> › <button class="lnk" data-loc="' + esc(CUR.site) + '">' + esc(siteOf(CUR.site).SiteName) + '</button> › <b>' + weekName(CUR.week) + '</b></div>' +
+  if (CUR) $('crumb').innerHTML = '<div class="crumb"><button class="lnk" data-back="1">All locations</button> › <button class="lnk" data-loc="' + esc(CUR.site) + '">' + esc(siteOf(CUR.site).SiteName) + '</button> › <b>' + dayName(CUR.week) + '</b></div>' +
     '<button class="b sm" data-rep="' + CUR.week + '">DOWNLOAD REPORT</button> <button class="b light sm" data-xls="' + CUR.week + '">DOWNLOAD EXCEL</button> <button class="b light sm" data-fx="' + fxAttr('chk', { site:CUR.site }) + '">OPEN FOLDERS</button>';
 }
 document.addEventListener('click', function(e){
@@ -1041,20 +1042,41 @@ document.addEventListener('click', function(e){
   else if (a('open')) openWeek(LOC, a('open'));
   else {
     var ws = a('rep') || a('xls'), rep = !!a('rep'), txt = b.textContent; b.disabled = true; b.textContent = 'PREPARING…';
-    api('apiAdminData', PIN, ws, addDays(ws, 6)).then(function(d){ return rep ? buildReport(d, site, ws).then(function(h){ return new Blob([h], { type:'text/html' }); }) : buildExcel(d, site); })
-      .then(function(blob){ saveFile(blob, fileName(site, ws, rep ? 'Report.html' : 'Data.xlsx')); })
+    askDir().then(function(){ return api('apiAdminData', PIN, ws, ws); }).then(function(d){ return rep ? buildReport(d, site, ws).then(function(h){ return new Blob([h], { type:'text/html' }); }) : buildExcel(d, site); })
+      .then(function(blob){ var n = fileName(site, ws, rep ? 'Report.html' : 'Data.xlsx'), p = n.split('_'); return saveFile(blob, n, [p[1], p[2]], rep ? 'Patrol report.html' : 'Patrol data.xlsx'); })
+      .then(function(where){ txt = DIR && where.indexOf('Saved') === 0 ? 'SAVED ✓' : txt; })
       .catch(function(x){ alert('Could not make the file: ' + (x && x.message || x)); })
       .then(function(){ b.disabled = false; b.textContent = txt; });
   }
 });
-/* The name carries location and week: the "File patrol reports" shortcut on the PC reads it to choose the folder. */
+/* The name carries location and day: the "File patrol reports" shortcut on the PC reads it to choose the folder. */
 function fileName(site, ws, end){
   var nm = (site + ' - ' + siteOf(site).SiteName).replace(/[^A-Za-z0-9 ()\-]/g, ' ').replace(/ +/g, ' ').trim().slice(0, 70).trim();
-  return 'SLP-Patrol_' + nm + '_' + ws.slice(0,7) + ' Week ' + weekName(ws) + '_' + end;
+  return 'SLP-Patrol_' + nm + '_' + ws + ' ' + gb(ws, { weekday:'short' }) + '_' + end;
 }
-function saveFile(blob, name){
+/* Edge and Chrome on a computer can save straight into a folder that the user picked once; everywhere else, or when that fails, it is a normal download */
+var DIR = null, CANDIR = !IN_GOOGLE && !!window.showDirectoryPicker;
+function showDir(){ $('rDir').classList.toggle('hidden', !CANDIR); $('rDirT').textContent = DIR ? DIR.name : 'Downloads'; $('bDir').textContent = DIR ? 'CHANGE FOLDER' : 'CHOOSE FOLDER'; }
+if (CANDIR) store('readonly', function(s){ return s.get('dir'); }).then(function(h){ DIR = h || null; showDir(); }, showDir);
+$('bDir').onclick = function(){
+  return window.showDirectoryPicker({ id:'slp-reports', mode:'readwrite', startIn:'desktop' }).then(function(h){ DIR = h; showDir(); $('rMsg').textContent = 'Reports are now saved in the folder ' + h.name + '.'; return store('readwrite', function(s){ return s.put(h, 'dir'); }); })
+    .catch(function(e){ if (e.name !== 'AbortError') $('rMsg').textContent = 'The folder was not set. ' + e.message; });
+};
+/* asks for the folder again if the browser wants that; must run right after the click */
+function askDir(){
+  if (!DIR) return Promise.resolve();
+  return DIR.queryPermission({ mode:'readwrite' }).then(function(p){ return p === 'granted' ? p : DIR.requestPermission({ mode:'readwrite' }); }).catch(function(){});
+}
+function download(blob, name){
   var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(function(){ URL.revokeObjectURL(a.href); }, 60000);
+}
+/* sub: folders inside the chosen folder. Gives the words that say where the file is */
+function saveFile(blob, name, sub, short){
+  if (!DIR) { download(blob, name); return Promise.resolve('Look in your Downloads folder.'); }
+  return sub.reduce(function(q, n){ return q.then(function(d){ return d.getDirectoryHandle(n, { create:true }); }); }, Promise.resolve(DIR))
+    .then(function(d){ return d.getFileHandle(short || name, { create:true }); }).then(function(f){ return f.createWritable(); }).then(function(w){ return w.write(blob).then(function(){ return w.close(); }); })
+    .then(function(){ return 'Saved in ' + [DIR.name].concat(sub).join(' › ') + '.'; }, function(){ download(blob, name); return 'It could not be saved in the folder ' + DIR.name + ' (is the file open?), so look in your Downloads folder.'; });
 }
 function ofSite(d, site){
   var f = function(l){ return (l || []).filter(function(x){ return !site || x.SiteID === site; }); }, by = function(k){ return function(a,b){ return a[k] < b[k] ? -1 : a[k] > b[k] ? 1 : 0; }; };
@@ -1064,58 +1086,96 @@ function ofSite(d, site){
 
 /* ---------- Reports page: any period, site and guard */
 function repQuick(q){
-  var t = ymd(new Date()), w = weekOf(t), r = { today:[t, t], yday:[addDays(t, -1), addDays(t, -1)], week:[w, addDays(w, 6)], lweek:[addDays(w, -7), addDays(w, -1)], month:[t.slice(0, 8) + '01', t] }[q];
+  var t = ymd(new Date()), r = { today:[t, t], yday:[addDays(t, -1), addDays(t, -1)], month:[t.slice(0, 8) + '01', t] }[q];
   $('rFrom').value = r[0] + 'T00:00'; $('rTo').value = r[1] + 'T23:59'; $('rMsg').textContent = '';
 }
 $('rQuick').onclick = function(e){ var q = e.target.getAttribute('data-q'); if (q) repQuick(q); };
+/* tick boxes for sites and guards; test ones start unticked, and "All" leaves them out */
+function repList(id, title, items){
+  var box = $(id), sig = JSON.stringify(items), on = {}, old = {};
+  if (box._sig === sig) return;
+  box.querySelectorAll('[data-id]').forEach(function(c){ old[c.getAttribute('data-id')] = c.checked; });
+  box._sig = sig; box._items = items;
+  box.innerHTML = '<b>' + title + '</b><label><input type="checkbox" data-all="1"> <b>All ' + title.toLowerCase() + '</b></label>' + items.map(function(x){
+    var demo = isDemo(x), c = x[0] in old ? old[x[0]] : !demo;
+    return '<label><input type="checkbox" data-id="' + esc(x[0]) + '"' + (demo ? ' data-demo="1"' : '') + (c ? ' checked' : '') + '> ' + esc(x[1]) + (demo && !/test/i.test(x[1]) ? ' (test)' : '') + '</label>'; }).join('');
+  box.onchange = function(e){ var t = e.target; if (t.getAttribute('data-all')) box.querySelectorAll('[data-id]').forEach(function(c){ c.checked = t.checked && !c.getAttribute('data-demo'); }); repAll(box); if (id === 'rSites') repType(box.querySelector('[data-all]').checked); };
+  repAll(box);
+}
+/* all sites: overview for management; chosen sites: everything. The user can switch */
+function repType(exec){ $(exec ? 'rtExec' : 'rtFull').checked = true; $('rDet').classList.toggle('hidden', exec); }
+$('rType').onchange = function(){ repType($('rtExec').checked); };
+function isDemo(x){ return /^demo\d|\bdemo\b/i.test(x[0] + ' ' + x[1]); }
+function repAll(box){ var r = [].slice.call(box.querySelectorAll('[data-id]:not([data-demo])')); box.querySelector('[data-all]').checked = r.length > 0 && r.every(function(c){ return c.checked; }); }
+function repPick(id, word){
+  var box = $(id), ids = [].map.call(box.querySelectorAll('[data-id]:checked'), function(c){ return c.getAttribute('data-id'); }), names = (box._items || []).filter(function(x){ return ids.indexOf(x[0]) >= 0; }).map(function(x){ return x[1]; });
+  if (!ids.length) throw new Error('Choose at least one ' + word + '.');
+  var all = box.querySelector('[data-all]').checked && !box.querySelector('[data-demo]:checked');
+  return { ids:ids, all:all, rest:[].map.call(box.querySelectorAll('[data-id]:not(:checked)'), function(c){ return c.getAttribute('data-id'); }), name:all && ids.length > 1 ? 'All ' + word + 's' : ids.length > 2 ? ids.length + ' ' + word + 's' : names.join(' and ') };
+}
 function repWish(){
   var f = $('rFrom').value.slice(0, 16), t = $('rTo').value.slice(0, 16);
   if (!f || !t) throw new Error('Choose the start and end date and time.');
   if (t <= f) throw new Error('The end must be after the start.');
-  var o = { from:f, to:t, site:$('rSite').value, guard:$('rGuard').value };
-  ['Shifts','Rounds','Problems','Photos','Maps'].forEach(function(k){ o[k.toLowerCase()] = $('rc' + k).checked; });
-  var nm = function(id, all){ var s = $(id); return s.value ? s.options[s.selectedIndex].text.replace(/ \([^)]*\)$/, '') : all; };
-  o.name = ('Guard report - ' + nm('rSite', 'All sites') + ' - ' + nm('rGuard', 'All guards') + ' - ' + f.replace('T', ' ') + ' to ' + t.replace('T', ' ')).replace(/:/g, '.').replace(/[^A-Za-z0-9 .()\-]/g, ' ').replace(/ +/g, ' ');
+  var s = repPick('rSites', 'site'), g = repPick('rGuards', 'guard'), o = { from:f, to:t, sites:s.ids, guards:g.all ? [] : g.ids, skipGuards:g.all ? g.rest : [], note:$('rNote').value.trim() };
+  o.sum = o.soft = true; o.exec = $('rtExec').checked;
+  ['Shifts','Rounds','Problems','Photos','Maps'].forEach(function(k){ o[k.toLowerCase()] = !o.exec && $('rc' + k).checked; });
+  o.name = ((o.exec ? 'Executive overview - ' : 'Ground report - ') + s.name + ' - ' + g.name + ' - ' + f.replace('T', ' ') + ' to ' + t.replace('T', ' ')).replace(/:/g, '.').replace(/[^A-Za-z0-9 .()\-]/g, ' ').replace(/ +/g, ' ');
   return o;
 }
 function repRun(btn, work){
   var o; try { o = repWish(); } catch(e) { $('rMsg').textContent = e.message; return; }
-  var bs = [$('bRepPdf'), $('bRepXls')], old = btn.textContent;
+  var bs = [$('bRepShow'), $('bRepPdf'), $('bRepXls')], old = btn.textContent;
   bs.forEach(function(b){ b.disabled = true; }); btn.textContent = 'MAKING IT…'; $('rMsg').textContent = 'Making your report. With photos or maps this can take a minute or two.';
-  return work(o).then(function(m){ $('rMsg').textContent = m; }, function(e){ $('rMsg').textContent = 'Not downloaded. ' + e.message; }).then(function(){ bs.forEach(function(b){ b.disabled = false; }); btn.textContent = old; });
+  return (btn === $('bRepShow') ? Promise.resolve() : askDir()).then(function(){ return work(o); }).then(function(m){ $('rMsg').textContent = m; }, function(e){ $('rMsg').textContent = 'The report could not be made. ' + e.message; }).then(function(){ bs.forEach(function(b){ b.disabled = false; }); btn.textContent = old; });
 }
-function repCount(sh, ro, name){ return 'Downloaded: ' + name + ' (' + plural(sh, 'shift') + ', ' + plural(ro, 'round') + '). Look in your Downloads folder.'; }
+function repCount(sh, ro, name, blob, exec){
+  return saveFile(blob, name, [exec ? 'Executive Overviews' : 'Ground Reports']).then(function(where){ return 'Ready: ' + name + ' (' + plural(sh, 'shift') + ', ' + plural(ro, 'round') + '). ' + where; });
+}
+$('bRepShow').onclick = function(){
+  return repRun(this, function(o){ delete o.name; o.view = true;
+    return api('apiAdminReport', PIN, o).then(function(r){ return new Promise(function(done){
+      var v = $('rView'); $('rBox').classList.remove('hidden');
+      v.onload = function(){ var b = v.contentDocument; if (b && b.body) { b.body.style.margin = '6px'; v.style.height = b.documentElement.scrollHeight + 20 + 'px'; } done('The report is shown below (' + plural(r.shifts, 'shift') + ', ' + plural(r.rounds, 'round') + '). Download it if it looks right.'); };
+      v.srcdoc = r.html.replace('<head>', '<head><base target="_blank">');
+    }); }); });
+};
 $('bRepPdf').onclick = function(){
   return repRun(this, function(o){ var name = o.name + '.pdf'; delete o.name;
     return api('apiAdminReport', PIN, o).then(function(r){
       var b = atob(r.pdf), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
-      saveFile(new Blob([u], { type:'application/pdf' }), name); return repCount(r.shifts, r.rounds, name);
+      return repCount(r.shifts, r.rounds, name, new Blob([u], { type:'application/pdf' }), o.exec);
     }); });
 };
 $('bRepXls').onclick = function(){
   return repRun(this, function(o){
-    return api('apiAdminData', PIN, o.from.slice(0, 10), o.to.slice(0, 10)).then(function(d){
-      var a = new Date(o.from).getTime(), z = new Date(o.to).getTime() + 59999, ids = {}, inR = function(x, v){ var q = new Date(v).getTime(); return q >= a && q <= z && (!o.site || x.SiteID === o.site) && (!o.guard || x.GuardID === o.guard); };
+    var ask = Object.assign({}, o, { sum:true, data:true, photos:false, maps:false }); delete ask.name;
+    return Promise.all([api('apiAdminData', PIN, o.from.slice(0, 10), o.to.slice(0, 10)), api('apiAdminReport', PIN, ask)]).then(function(both){
+      var d = both[0], a = new Date(o.from).getTime(), z = new Date(o.to).getTime() + 59999, ids = {}, inR = function(x, v){ var q = new Date(v).getTime(); return q >= a && q <= z && o.sites.indexOf(String(x.SiteID)) >= 0 && (o.guards.length ? o.guards.indexOf(String(x.GuardID)) >= 0 : o.skipGuards.indexOf(String(x.GuardID)) < 0); };
       var ps = d.patrols.filter(function(p){ return inR(p, p.StartTime); }), du = (d.duty || []).filter(function(x){ return inR(x, x.Timestamp); }); ps.forEach(function(p){ ids[p.PatrolID] = 1; });
-      return buildExcel(Object.assign({}, d, { patrols:ps, duty:du, scans:d.scans.filter(function(x){ return x.PatrolID ? ids[x.PatrolID] : inR(x, x.Timestamp); }), responses:d.responses.filter(function(x){ return ids[x.PatrolID]; }) }), '')
-        .then(function(blob){ saveFile(blob, o.name + '.xlsx'); return repCount(du.length, ps.length, o.name + '.xlsx'); });
+      return buildExcel(Object.assign({}, d, { patrols:ps, duty:du, scans:d.scans.filter(function(x){ return x.PatrolID ? ids[x.PatrolID] : inR(x, x.Timestamp); }), responses:d.responses.filter(function(x){ return ids[x.PatrolID]; }) }), '', both[1].cmp, o.exec)
+        .then(function(blob){ return repCount(du.length, ps.length, o.name + '.xlsx', blob, o.exec); });
     }); });
 };
 
-/* ---------- Excel copy of a week or of the chosen period */
+/* ---------- Excel copy of a day or of the chosen period */
 function loadXlsx(){
   if (window.XLSX) return Promise.resolve();
   return new Promise(function(res, rej){ var s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = res; s.onerror = function(){ rej(new Error('no internet connection')); }; document.head.appendChild(s); });
 }
-function buildExcel(d, site){
+function buildExcel(d, site, cmp, brief){
   var x = ofSite(d, site);
   return loadXlsx().then(function(){
     var wb = XLSX.utils.book_new();
-    [['Patrols', x.patrols, ['PatrolID','Date','SiteID','SiteName','RouteName','GuardID','GuardName','StartTime','ScansDoneTime','SubmittedTime','Status','PointsTotal','PointsScanned','OutOfOrder','RejectedScans','TooFast','GPSFlags','OfflineScans','DurationMin','ExpectedMin','ChecklistIssues','Score','EndReason']],
+    if (cmp) [['Site comparison', 'Site', cmp.sites], ['Guard comparison', 'Guard', cmp.guards]].forEach(function(t){
+      var ws = XLSX.utils.aoa_to_sheet([[t[1], 'Result', 'Shifts', 'Rounds completed', 'Rounds planned', 'Rounds completed %', 'Points scanned %', 'Average score', 'Score in the period before', 'Points missed', 'Shifts without logout', 'Too fast scans', 'Checklist problems']].concat(t[2].map(function(r){ return r.map(function(v){ return v == null || v === '–' ? '' : v; }); })));
+      ws['!cols'] = [{ wch:30 }].concat(Array(12).fill({ wch:18 })); XLSX.utils.book_append_sheet(wb, ws, t[0]);
+    });
+    (brief ? [] : [['Patrols', x.patrols, ['PatrolID','Date','SiteID','SiteName','RouteName','GuardID','GuardName','StartTime','ScansDoneTime','SubmittedTime','Status','PointsTotal','PointsScanned','OutOfOrder','RejectedScans','TooFast','GPSFlags','OfflineScans','DurationMin','ExpectedMin','ChecklistIssues','Score','EndReason']],
      ['Scans', x.scans, ['PatrolID','Timestamp','GuardID','Seq','CheckpointName','ExpectedSeq','Result','GapSec','Latitude','Longitude','AccuracyM','DistanceM','Note']],
      ['Checklist', x.resp, ['PatrolID','Timestamp','GuardID','Section','Question','Answer','Flagged','Comment','PhotoLink']],
      ['Duty', x.duty, ['DutyID','Timestamp','GuardID','GuardName','SiteID','ValidUntil','PhotoLink','PhotoAgeSec','Latitude','Longitude','AccuracyM','DistanceM','Note','EndTime','EndPhotoLink','EndDistanceM','EndNote']]
-    ].forEach(function(t){
+    ]).forEach(function(t){
       var rows = [t[2]].concat(t[1].map(function(r){ return t[2].map(function(c){
         var v = r[c]; if (v == null) return '';
         if (c === 'Date') return dayOf(r);
@@ -1185,7 +1245,7 @@ function bwMap(sc){
   });
 }
 
-/* ---------- weekly report of one location: a single file that opens anywhere and prints on A4 */
+/* ---------- report of one location and day: a single file that opens anywhere and prints on A4 */
 function reviewOf(p){
   var r = [], tot = num(p.PointsTotal), dur = num(p.DurationMin), ex = num(p.ExpectedMin);
   if (!closed(p)) return r;
@@ -1200,7 +1260,7 @@ function reviewOf(p){
 function buildReport(d, site, ws){
   TILE_FAIL = 0;
   var x = ofSite(d, site), ps = x.patrols, cl = ps.filter(closed), done = ps.filter(function(p){ return p.Status === 'Completed'; });
-  var we = addDays(ws, 6), today = ymd(new Date()), last = today < we ? today : we, days = [0,1,2,3,4,5,6].map(function(i){ return addDays(ws, i); });
+  var we = ws, today = ymd(new Date()), last = today < we ? today : we, days = [ws];
   var sum = function(l, k){ return l.reduce(function(a, p){ return a + num(p[k]); }, 0); }, good = x.scans.filter(function(s){ return String(s.Result).indexOf('OK') === 0; });
   var missed = cl.reduce(function(a, p){ return a + Math.max(0, num(p.PointsTotal) - num(p.PointsScanned)); }, 0), refused = x.scans.length - good.length;
   var fast = sum(ps, 'TooFast'), dur = done.filter(function(p){ return num(p.DurationMin); }).map(function(p){ return num(p.DurationMin); }), exp = done.filter(function(p){ return num(p.ExpectedMin); }).map(function(p){ return num(p.ExpectedMin); });
@@ -1242,7 +1302,7 @@ function buildReport(d, site, ws){
   var fT = flags.length ? T(['Time','Guard','Question','Answer','Remark'], flags.map(function(r){ var p = byId[r.PatrolID] || {}; return [dl(dayOf(p)) + ' ' + hm(r.Timestamp), esc(p.GuardName), esc(r.Question), '<b>' + esc(r.Answer) + '</b>', esc(r.Comment) + (r.PhotoLink ? ' <a href="' + esc(r.PhotoLink) + '">photo</a>' : '')]; }), []) : '<p>No checklist answer raised an issue. Checklists submitted: ' + done.length + '.</p>';
   var shifts = shiftsOf(x.duty, ps, d.routes), pic = function(u, t){ return u ? '<a href="' + esc(u) + '">' + t + '</a>' : '–'; }, at = function(t){ return dl(ymd(new Date(t))) + ' ' + hm(t); };
   var dT = shifts.length ? T(['Guard','Shift start','Shift end','Hours','Rounds','First round after','Photos','Note'], shifts.map(function(s){ var q = s.d;
-    return [esc(q.GuardName), at(q.Timestamp), q.EndTime ? at(q.EndTime) : s.state === 'On duty' ? 'on duty' : '<b>no logout</b>', q.EndTime ? hrs(s.ms) : '–', s.rounds + (s.planned ? ' of ' + s.planned : ''), s.first == null ? '–' : s.first + ' min', pic(q.PhotoLink, 'start') + ' / ' + pic(q.EndPhotoLink, 'end'), esc([q.Note, q.EndNote].filter(Boolean).join(' · '))]; }), []) : '<p>No shift was recorded this week.</p>';
+    return [esc(q.GuardName), at(q.Timestamp), q.EndTime ? at(q.EndTime) : s.state === 'On duty' ? 'on duty' : '<b>no logout</b>', q.EndTime ? hrs(s.ms) : '–', s.rounds + (s.planned ? ' of ' + s.planned : ''), s.first == null ? '–' : s.first + ' min', pic(q.PhotoLink, 'start') + ' / ' + pic(q.EndPhotoLink, 'end'), esc([q.Note, q.EndNote].filter(Boolean).join(' · '))]; }), []) : '<p>No shift was recorded on this day.</p>';
   var few = shifts.filter(function(s){ return s.state === 'Ended' && s.planned && s.rounds < s.planned; }).length, ended = shifts.filter(function(s){ return s.state === 'Ended'; }).length, nolo = shifts.filter(function(s){ return s.state === 'No logout'; }).length;
   if (few) f.push('<b>' + few + ' of ' + ended + ' ended shifts</b> had fewer rounds than planned.');
   if (nolo) f.push('<b>' + plural(nolo, 'shift') + '</b> ended without a logout, so the end time is not known.');
@@ -1269,12 +1329,12 @@ function buildReport(d, site, ws){
       '.k{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.k div{border:1px solid #cfccb8;padding:9px 12px}.k b{display:block;font-size:24px;line-height:1.15}.k span{font-size:12px;color:#55534a}.k i{font-style:normal;font-weight:700}ul{margin:6px 0;padding-left:20px}li{margin:4px 0}table{border-collapse:collapse;width:100%;font-size:12px}th{text-align:left;border-bottom:2px solid #1C1B14;padding:5px 6px;font-size:11px;vertical-align:bottom}td{border-bottom:1px solid #dedbc8;padding:5px 6px;vertical-align:top}tr{break-inside:avoid}.n{text-align:right;font-variant-numeric:tabular-nums}' +
       '.hr{table-layout:fixed}.hr th:first-child{width:84px}.hr th:last-child{width:44px}.hr th,.hr td{text-align:center;padding:3px 0;font-size:11px;border:1px solid #dedbc8}.hr .lab{text-align:left;padding:3px 6px;white-space:nowrap}.hr td{-webkit-print-color-adjust:exact;print-color-adjust:exact}.h1{background:#c9c9c9}.h2{background:#8a8a8a;color:#fff}.h3{background:#1C1B14;color:#fff}.fut{background:repeating-linear-gradient(45deg,#fff 0 3px,#eee 3px 6px)}.tot{font-weight:800}.pt{border-top:2px solid #1C1B14;padding:9px 0 12px;break-inside:avoid}.pt td,.pt th{padding:3px 5px;font-size:11px}.rt{break-before:page}.why{background:#f0f0f0;padding:5px 9px;-webkit-print-color-adjust:exact;print-color-adjust:exact}.two{display:grid;grid-template-columns:1.2fr 1fr;gap:14px;margin-top:8px}.map{width:100%;height:auto;border:1px solid #1C1B14;display:block}.nomap{border:1px dashed #888;padding:50px 10px;text-align:center}.sign{display:grid;grid-template-columns:1fr 1fr 1fr;gap:24px;margin-top:40px;break-inside:avoid}.sign div{border-top:1px solid #1C1B14;padding-top:5px}a{color:#2445C2}' +
       '@media(max-width:640px){.k{grid-template-columns:1fr 1fr}.two{grid-template-columns:1fr}.pg{padding:0 14px 20px}header{margin:0 -14px 16px;padding:18px 14px}.wide{overflow-x:auto}}@page{size:A4;margin:12mm}@media print{body{background:#fff}.pg{max-width:none;padding:0}header{margin:0 0 14px;padding:16px 18px}}';
-    return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(x.site.SiteName) + ' patrol report, ' + weekName(ws) + '</title><style>' + css + '</style></head><body><div class="pg">' +
-      '<header><small>SLP GUARD PATROL · WEEKLY REPORT</small><h1>' + esc(x.site.SiteName) + '</h1><div><b>' + weekName(ws) + ' ' + pd(we).getFullYear() + '</b> · Location ID ' + esc(site) + (x.site.City ? ' · ' + esc(x.site.City) : '') + ' · Made ' + dl(today) + ' ' + hm(new Date()) + '</div></header>' +
-      (today <= we ? '<p class="note"><b>This week is not finished.</b> The report covers patrols up to ' + dl(today) + '. Download it again after ' + dl(we) + '.</p>' : '') +
+    return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(x.site.SiteName) + ' patrol report, ' + dayName(ws) + '</title><style>' + css + '</style></head><body><div class="pg">' +
+      '<header><small>SLP GUARD PATROL · DAILY REPORT</small><h1>' + esc(x.site.SiteName) + '</h1><div><b>' + dayName(ws) + ' ' + pd(we).getFullYear() + '</b> · Location ID ' + esc(site) + (x.site.City ? ' · ' + esc(x.site.City) : '') + ' · Made ' + dl(today) + ' ' + hm(new Date()) + '</div></header>' +
+      (today <= we ? '<p class="note"><b>This day is not finished.</b> The report covers patrols up to ' + dl(today) + '. Download it again after ' + dl(we) + '.</p>' : '') +
       '<div class="k">' + k.map(function(c){ return '<div><i>' + c[0] + '</i><b>' + c[1] + '</b><span>' + c[2] + '</span></div>'; }).join('') + '</div>' +
-      '<h2>What stands out</h2>' + (ps.length ? '<ul>' + (f.length ? f : ['Nothing unusual this week.']).map(function(t){ return '<li>' + t + '</li>'; }).join('') + '</ul>' : '<p>No patrols were recorded at this location this week.</p>') +
-      '<h2>When patrols started</h2><p class="m">Number of patrols started in each hour. Darker means more. Striped days have not happened yet.</p><div class="wide">' + grid + '</div>' +
+      '<h2>What stands out</h2>' + (ps.length ? '<ul>' + (f.length ? f : ['Nothing unusual on this day.']).map(function(t){ return '<li>' + t + '</li>'; }).join('') + '</ul>' : '<p>No patrols were recorded at this location on this day.</p>') +
+      '<h2>When patrols started</h2><p class="m">Number of patrols started in each hour. Darker means more. </p><div class="wide">' + grid + '</div>' +
       (ps.length ? '<h2>Patrol list</h2><div class="wide">' + pT + '</div><h2>Guards</h2><div class="wide">' + gT + '</div>' : '') + '<h2>Checkpoints</h2><div class="wide">' + cT + '</div><h2>Checklist issues</h2><div class="wide">' + fT + '</div><h2>Shifts</h2><div class="wide">' + dT + '</div><div class="sign"><div>Reviewed by</div><div>Signature</div><div>Date</div></div>' +
       (ps.length ? '<h2 class="rt">Route of each patrol</h2><p class="m">Black round numbers are accepted scans. White square numbers include a refused scan. The dashed line joins accepted scans in time order; it is not every step walked. A thin line ties a moved number to its true spot.</p>' + blocks.join('') : '') +
       '</div></body></html>';
