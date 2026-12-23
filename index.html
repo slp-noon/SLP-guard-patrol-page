@@ -96,7 +96,7 @@
   <!-- DUTY CHECK-IN (live camera only – no upload) -->
   <section id="vDuty" class="hidden">
     <div class="card">
-      <h1>Report for duty</h1>
+      <h1 id="dutyTitle">Report for duty</h1>
       <p class="muted" id="dutySub">Stand at the duty point of your location and take a photo now with the live camera, back or selfie. Old or saved photos are not accepted.</p>
     </div>
     <div id="dutyBox" style="position:relative;border-radius:14px;overflow:hidden;background:#000;min-height:260px">
@@ -108,6 +108,8 @@
       <button class="btn main" id="bDutySnap">📸 TAKE DUTY PHOTO</button>
       <button class="btn main hidden" id="bDutySend">✔ SUBMIT – START DUTY</button>
       <button class="btn ghost hidden" id="bDutyRetake">Retake photo</button>
+      <button class="btn ghost hidden" id="bDutyNoPic">END SHIFT WITHOUT PHOTO</button>
+      <button class="link hidden" id="bDutyBack">Go back, I am still on duty</button>
       <div class="err" id="eDuty"></div>
     </div>
   </section>
@@ -120,6 +122,7 @@
       <p class="muted">Go to <b>checkpoint 1</b> of your route and press start. Scan every QR in order. The patrol closes by itself when all points are scanned.</p>
       <button class="btn main" id="bStart">▶ START PATROL – SCAN</button>
       <p class="muted center" id="offReady"></p>
+      <button class="link hidden" id="bEndShift">End shift and log out</button>
     </div>
   </section>
 
@@ -332,6 +335,8 @@ function mustStore(){ return !IN_GOOGLE && !!S.offline && (navigator.onLine === 
 window.addEventListener('online', function(){ sync(); });
 document.addEventListener('visibilitychange', function(){ if (!document.hidden) sync(); });
 setInterval(function(){ if (navigator.onLine !== false) sync(); }, 20000);
+/* tells the dashboard that this phone is in use, only while the page is open on the screen */
+setInterval(function(){ if (S.guard && S.duty && !document.hidden && navigator.onLine !== false && !loadQ().length) api('apiPing', S.gid, S.pin).catch(function(){}); }, 240000);
 if (!IN_GOOGLE && 'serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').catch(function(){});
   navigator.serviceWorker.ready.then(function(){ swReady = true; renderNet(); });
@@ -359,6 +364,7 @@ function login(gid, pin, silent){
     $('who').innerHTML = esc(r.guard.name) + (S.site ? ' · ' + esc(S.site.id) : '') + '<br><a href="#" id="lo">Log out</a>';
     $('lo').onclick = function(e){
       e.preventDefault();
+      if (S.duty) { askEnd(); return; }
       var n = loadQ().length;
       if (n && !confirm(n + ' record(s) are not sent yet. They stay on this phone and are sent when the signal is back. Without signal you cannot log in again. Log out?')) return;
       stopCam(); stopDutyCam(); localStorage.removeItem('slpp_g'); localStorage.removeItem('slpp_c'); location.reload();
@@ -380,6 +386,8 @@ function login(gid, pin, silent){
     $('eLogin').textContent = e.message;
   });
 }
+/* message kept over the page reload after a shift has ended */
+try { var bye = sessionStorage.getItem('slpp_bye'); if (bye) { sessionStorage.removeItem('slpp_bye'); toast(bye, true); } } catch(e){}
 $('bLogin').onclick = function(){
   var l = $('loc').value.replace(/\s/g, '').toUpperCase();
   var p = $('pin').value.replace(/\s/g, '');
@@ -408,9 +416,46 @@ $('bStart').onclick = function(){
 function needDuty(){ return S.dutyRequired && !(S.duty && new Date(S.duty.until) > new Date()); }
 function hhmm(iso){ var d = new Date(iso); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
 function renderDuty(){
+  $('bEndShift').classList.toggle('hidden', !S.duty);
   $('dutyTxt').textContent = S.duty ? 'On duty' + (S.site ? ' at ' + S.site.name : '') + ' since ' + hhmm(S.duty.since) + ' · until ' + hhmm(S.duty.until) : '';
 }
-function goDuty(){ stopCam(); $('dutySub').textContent = 'Stand at the duty point of ' + (S.site ? S.site.name : 'your location') + ' and take a photo now with the live camera, back or selfie. Old or saved photos are not accepted.'; show('vDuty'); startDutyCam(); }
+/* ---------- end of shift: Log out asks for a live selfie with the ID card */
+function askEnd(){
+  if (S.active) { toast('Your patrol is still open. Finish it, or end it early, before you end your shift.', false); return; }
+  if (!confirm('End your shift and log out? You will take a selfie holding your ID card.')) return;
+  dutyFront = true; dutyMode(true);
+  $('dutySub').textContent = 'Stand in front of the main gate or inside the warehouse. Hold your company ID card next to your face so the name can be read, and take a selfie now. Saved photos are not accepted.';
+  stopCam(); show('vDuty'); startDutyCam();
+}
+$('bEndShift').onclick = askEnd;
+function dutyMode(end){
+  S.ending = end;
+  $('dutyTitle').textContent = end ? 'End of shift' : 'Report for duty';
+  $('bDutySnap').textContent = end ? '🤳 TAKE SELFIE WITH ID CARD' : '📸 TAKE DUTY PHOTO';
+  $('bDutySend').textContent = end ? '✔ SUBMIT – END SHIFT' : '✔ SUBMIT – START DUTY';
+  $('bDutyBack').classList.toggle('hidden', !end); $('bDutyNoPic').classList.add('hidden');
+}
+$('bDutyBack').onclick = function(){ stopDutyCam(); S.dutyShot = null; dutyMode(false); try { dutyFront = localStorage.getItem('slpp_front') === '1'; } catch(e){} route(); };
+$('bDutyNoPic').onclick = function(){ if (confirm('End your shift without a photo? Your supervisor will see that the photo is missing.')) endShift('', S.dutyWhy || 'camera did not start'); };
+/* kept on the phone first, then sent, so a shift can also end where there is no signal */
+function endShift(photo, why){
+  var ev = newEvent('out', { photo:photo, geo:S.geo, reason:why || '' }), at = hhmm(new Date(ev.at).toISOString());
+  function leave(msg){
+    stopDutyCam(); localStorage.removeItem('slpp_g'); localStorage.removeItem('slpp_c');
+    try { sessionStorage.setItem('slpp_bye', msg); } catch(e){}
+    location.reload();
+  }
+  $('bDutySend').disabled = $('bDutyNoPic').disabled = true; spin(true);
+  function stop(m){ spin(false); $('bDutySend').disabled = $('bDutyNoPic').disabled = false; $('eDuty').textContent = m; }
+  if (IN_GOOGLE) { api('apiSync', S.gid, S.pin, [{ id:ev.id, type:'out', at:ev.at, photo:photo, geo:ev.geo, reason:ev.reason }], Date.now(), device()).then(function(r){ var x = r.results[0]; if (x.ok) leave('Shift ended at ' + at + '.'); else stop(x.msg); }, function(e){ stop(e.message); }); return; }
+  if (!store(ev)) { ev.photo = ''; ev.reason = 'phone storage full'; if (!store(ev)) { stop('This phone has no storage left. Free some space and try again.'); return; } }
+  sync().then(sync).then(function(){
+    var wait = loadQ().some(function(x){ return x.id === ev.id; });
+    leave('Shift ended at ' + at + '. ' + (wait ? 'It is saved on this phone and is sent when the signal is back.' : 'Thank you.'));
+  });
+}
+
+function goDuty(){ stopCam(); dutyMode(false); $('dutySub').textContent = 'Stand at the duty point of ' + (S.site ? S.site.name : 'your location') + ' and take a photo now with the live camera, back or selfie. Old or saved photos are not accepted.'; show('vDuty'); startDutyCam(); }
 /* back camera or selfie camera; the phone remembers the last one used */
 var dutyFront = false; try { dutyFront = localStorage.getItem('slpp_front') === '1'; } catch(e){}
 function dutyFlipText(){ $('bDutyFlip').textContent = dutyFront ? '🔄 BACK CAMERA' : '🔄 SELFIE CAMERA'; }
@@ -421,14 +466,14 @@ $('bDutyFlip').onclick = function(){
 function startDutyCam(){
   stopDutyCam(); S.dutyShot = null; $('eDuty').textContent = '';
   var turn = S.dutyTurn, front = dutyFront;
-  dutyFlipText(); $('bDutyFlip').classList.remove('hidden');
+  dutyFlipText(); $('bDutyFlip').classList.toggle('hidden', !!S.ending); $('bDutyNoPic').classList.add('hidden');
   $('dutyPrev').classList.add('hidden'); $('dutyVid').classList.remove('hidden');
   $('bDutySnap').classList.remove('hidden'); $('bDutySend').classList.add('hidden'); $('bDutyRetake').classList.add('hidden');
   $('bDutyRetake').textContent = 'Retake photo';
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { dutyBlocked({ name:'NoCamera' }); return; }
   var face = front ? 'user' : 'environment';
   // some phones refuse the first try (camera still busy, or size not supported): try again more simply before giving up
-  var tries = [{ facingMode:{ ideal:face }, width:{ ideal:1280 }, height:{ ideal:960 } }, { facingMode:face }, true], first = null;
+  var tries = [{ facingMode:{ ideal:face }, width:{ ideal:1280 }, height:{ ideal:960 } }, { facingMode:face }].concat(S.ending ? [] : [true]), first = null; // the end photo is a selfie only
   function attempt(n){
     return navigator.mediaDevices.getUserMedia({ video:tries[n], audio:false }).catch(function(e){
       first = first || e;
@@ -453,6 +498,7 @@ function dutyBlocked(e){
   else if (n === 'NotReadableError' || n === 'AbortError') t = 'The camera is busy or did not start. Close other apps and browser tabs that use the camera, then tap TRY AGAIN. If it still fails, restart the phone.';
   else if (n === 'NotFoundError' || n === 'OverconstrainedError') t = 'This camera was not found. Tap the yellow button to use the other camera.';
   else t = 'The camera did not start. Tap TRY AGAIN.';
+  if (S.ending) { S.dutyWhy = 'camera problem, ' + n; $('bDutyNoPic').classList.remove('hidden'); if (n === 'NotFoundError' || n === 'OverconstrainedError') t = 'The selfie camera was not found. Tap TRY AGAIN.'; }
   $('bDutySnap').classList.add('hidden'); $('bDutyRetake').textContent = 'TRY AGAIN'; $('bDutyRetake').classList.remove('hidden');
   $('eDuty').textContent = t + ' (' + n + (m ? ': ' + m.slice(0, 80) : '') + ')';
 }
@@ -467,7 +513,7 @@ $('bDutySnap').onclick = function(){
   var c = document.createElement('canvas'); c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k);
   var x = c.getContext('2d'); x.drawImage(v, 0, 0, c.width, c.height);
   var at = Date.now(), d = new Date(at);
-  var stamp = (S.site ? S.site.id + ' · ' : '') + (S.guard ? S.guard.name + ' · ' : '') + d.toLocaleDateString() + ' ' + d.toLocaleTimeString();
+  var stamp = (S.ending ? 'SHIFT END · ' : '') + (S.site ? S.site.id + ' · ' : '') + (S.guard ? S.guard.name + ' · ' : '') + d.toLocaleDateString() + ' ' + d.toLocaleTimeString();
   var fs = Math.max(14, Math.round(c.width / 40));
   x.font = 'bold ' + fs + 'px system-ui,sans-serif'; x.fillStyle = 'rgba(0,0,0,.55)'; x.fillRect(0, c.height - fs * 1.8, c.width, fs * 1.8);
   x.fillStyle = '#FEEE00'; x.fillText(stamp, fs * 0.6, c.height - fs * 0.6);
@@ -480,6 +526,7 @@ $('bDutyRetake').onclick = startDutyCam;
 $('bDutySend').onclick = function(){
   if (!S.dutyShot) return;
   if (Date.now() - S.dutyShot.at > 100000) { startDutyCam(); $('eDuty').textContent = 'Photo is too old. Take a new one.'; return; }
+  if (S.ending) { endShift(S.dutyShot.url); return; }
   spin(true); $('bDutySend').disabled = true;
   api('apiDutyCheckin', S.gid, S.pin, S.dutyShot.url, S.dutyShot.at, S.geo, device()).then(function(r){
     spin(false); $('bDutySend').disabled = false;

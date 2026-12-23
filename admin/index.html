@@ -4,7 +4,7 @@
 <base target="_blank">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SLP Guard Patrol – Control</title>
+<title>SLP Guard Patrol – Admin</title>
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#1C1B14">
 <meta name="apple-mobile-web-app-title" content="Patrol Admin">
@@ -61,6 +61,10 @@
   .tl li.miss .n { background:var(--bad); } .tl li.rej .n { background:var(--warn); }
   .net { display:flex; align-items:center; gap:8px 14px; flex-wrap:wrap; padding:7px 22px; font-size:12px; font-weight:700; background:#DDF2E8; color:#0B5A40; }
   .net.off { background:#FFF0D6; color:#7A4700; } .net button { background:none; border:0; padding:4px 0; margin-left:auto; font-size:12px; color:inherit; text-decoration:underline; }
+  .lamp { display:inline-block; width:12px; height:12px; border-radius:50%; margin-right:7px; vertical-align:-1px; background:#C62828; box-shadow:0 0 0 3px rgba(198,40,40,.18); flex:0 0 12px; }
+  .lamp.on { background:#17A673; box-shadow:0 0 0 3px rgba(23,166,115,.25); } .lamp.old { background:#fff; box-shadow:inset 0 0 0 3px #A8A590; }
+  .gnow { display:grid; grid-template-columns:repeat(auto-fill,minmax(270px,1fr)); gap:10px; } .gnow > div { border:1px solid var(--line); border-radius:12px; padding:11px 13px; min-width:0; }
+  .gnow .t { font-weight:800; font-size:15px; } .gnow .t .lnk { font-weight:800; } .gnow p { margin:3px 0 0; font-size:12px; color:var(--mut); } .gnow p b { color:var(--ink); }
   #login { max-width:360px; margin:80px auto; background:var(--cream); padding:26px; border-radius:18px; }
   #login input { width:100%; padding:12px; font-size:18px; border:2px solid var(--ink); border-radius:10px; margin:10px 0; }
   .err { color:var(--bad); font-weight:700; min-height:18px; }
@@ -133,15 +137,15 @@
 <div class="tip" id="tip"></div>
 
 <div id="login">
-  <div class="brand">SLP GUARD PATROL<small>CONTROLLER DASHBOARD</small></div>
+  <div class="brand">SLP GUARD PATROL<small>ADMIN APP</small></div>
   <input id="apin" type="password" placeholder="Admin PIN" inputmode="numeric">
-  <button class="b" id="bIn" style="width:100%">OPEN DASHBOARD</button>
+  <button class="b" id="bIn" style="width:100%">OPEN ADMIN APP</button>
   <div class="err" id="eIn"></div>
 </div>
 
 <div id="app" class="hidden">
 <header>
-  <div class="brand"><svg viewBox="0 0 38 44" aria-hidden="true"><path d="M19 1L36 7L34.500 25L19 43L3.500 25L2 7Z" fill="#FEEE00"/><path d="M11 22l6 6 11-13" fill="none" stroke="#1C1B14" stroke-width="4.500" stroke-linecap="round" stroke-linejoin="round"/></svg><div>SLP GUARD PATROL<small>CONTROLLER DASHBOARD · ALL SITES</small></div></div>
+  <div class="brand"><svg viewBox="0 0 38 44" aria-hidden="true"><path d="M19 1L36 7L34.500 25L19 43L3.500 25L2 7Z" fill="#FEEE00"/><path d="M11 22l6 6 11-13" fill="none" stroke="#1C1B14" stroke-width="4.500" stroke-linecap="round" stroke-linejoin="round"/></svg><div>SLP GUARD PATROL<small>ADMIN APP · ALL SITES</small></div></div>
   <div class="filters">
     <div><label>FROM</label><input type="date" id="fFrom"></div>
     <div><label>TO</label><input type="date" id="fTo"></div>
@@ -158,16 +162,17 @@
   <button data-v="vSites">Sites</button>
   <button data-v="vGuards">Guards</button>
   <button data-v="vPatrols">Patrols</button>
-  <button data-v="vDuty">Duty check-ins</button>
+  <button data-v="vDuty">Shifts</button>
   <button data-v="vCps">Checkpoints</button>
   <button data-v="vChk">Checklist</button>
   <button data-v="vQR">QR codes</button>
 </nav>
 <main>
-  <section class="view" id="vLoc"><div id="locBox"><div class="empty">Loading locations…</div></div></section>
+  <section class="view" id="vLoc"><div class="panel" style="margin:0 0 14px"><h3>Guards now</h3><div class="sub" data-gsub="1"></div><div class="gnow" data-gnow="all"></div></div><div id="locBox"><div class="empty">Loading locations…</div></div></section>
   <div id="crumb" class="hidden noprint"></div>
   <section class="view hidden" id="vOver">
     <div class="kpis" id="kpis"></div>
+    <div class="panel"><h3>Guards now</h3><div class="sub" data-gsub="1"></div><div class="gnow" data-gnow="view"></div></div>
     <div class="grid2">
       <div class="panel"><h3>Patrols per day</h3><div class="sub">Completed vs not completed (timed out, ended early, checklist missing, in progress)</div>
         <div class="legend"><span><i style="background:var(--ok)"></i>Completed</span><span><i style="background:var(--bad)"></i>Not completed</span></div>
@@ -182,7 +187,7 @@
   <section class="view hidden" id="vSites"><div class="panel"><h3>Sites</h3><div class="sub">Click a column to sort</div><div id="tSites"></div></div></section>
   <section class="view hidden" id="vGuards"><div id="fxGrd"></div><div class="panel" id="grdRoot"><h3>Guard performance</h3><div class="sub">Click a name to open that guard’s folder</div><div id="tGuards"></div></div></section>
   <section class="view hidden" id="vPatrols"><div class="panel"><h3>All patrols</h3><div class="sub">Click a patrol to see the route taken, time between points and the checklist</div><div id="tPatrols"></div></div></section>
-  <section class="view hidden" id="vDuty"><div class="panel"><h3>Duty check-ins</h3><div class="sub">Live photo each guard took when reporting for duty (camera only, no uploads). Open the photo to check the place and the time stamp on it.</div><div id="tDuty"></div></div></section>
+  <section class="view hidden" id="vDuty"><div class="panel"><h3>Shifts</h3><div class="sub">A shift starts with the live duty photo and ends with a live selfie holding the ID card when the guard logs out. Open the photos to check the place and the card. The app cannot check these by itself.</div><div id="tDuty"></div></div></section>
   <section class="view hidden" id="vCps"><div class="panel"><h3>Checkpoints</h3><div class="sub">How often each point was scanned, missed or reached too fast</div><div id="tCps"></div></div></section>
   <section class="view hidden" id="vChk"><div id="fxChk"></div><div id="chkRoot">
     <div class="panel"><h3>Checklist analysis</h3><div class="sub">Per question: how often it was flagged</div><div id="tChkQ"></div></div>
@@ -314,6 +319,7 @@ function keepCopy(){
 function local(fn, a){
   if (!SAVED) return Promise.reject(new Error('No connection. Check the internet and try again.'));
   if (fn === 'apiAdminWeeks') return Promise.resolve(SAVED.weeks);
+  if (fn === 'apiAdminPresence') return Promise.resolve(SAVED.data.presence);
   if (fn !== 'apiAdminData') return Promise.reject(new Error('You are offline. The QR cards need internet.'));
   var from = a[1], to = a[2], d = SAVED.data, ids = {}, inR = function(v){ v = dayAt(v); return v >= from && v <= to; };
   if (to < SAVED.from || from > SAVED.to) return Promise.reject(new Error('You are offline. Only ' + md(SAVED.from) + ' to ' + md(SAVED.to) + ' is saved on this device.'));
@@ -325,6 +331,7 @@ function stamp(t){ var d = new Date(t); return d.toLocaleDateString('en-GB', { d
 function renderNet(){
   if (IN_GOOGLE || !PIN) return;
   var wait = BUSY && !FRESH;
+  renderPres();
   $('net').classList.remove('hidden'); $('net').classList.toggle('off', !LIVE);
   $('netT').textContent = (LIVE ? 'ONLINE' + (SAVED ? ' · copy saved ' + stamp(SAVED.at) + ', opens offline too' : '')
     : (wait ? 'SAVED COPY from ' : 'OFFLINE · last updated ') + (SAVED ? stamp(SAVED.at) + ' · holds ' + md(SAVED.from) + ' to ' + md(SAVED.to) : '–') + (wait ? ' · getting the latest…' : '')) + (NOTE ? ' · ' + NOTE : '');
@@ -335,7 +342,7 @@ function openSite(p){
   openCopy(p).then(function(st){
     if (st === 'ok') { PIN = p; start(); refresh(); return; } // show the saved copy at once, then the latest
     return remote('apiAdminLogin', [p]).then(function(){ PIN = p; KEY = null; LIVE = true; FRESH = Date.now(); start(); renderNet(); keepCopy(); }, function(e){
-      if (e.net) throw new Error(st === 'wrong' ? 'No internet, and this PIN does not open the saved copy.' : 'No internet. Open the dashboard once with internet first; after that it also opens offline.');
+      if (e.net) throw new Error(st === 'wrong' ? 'No internet, and this PIN does not open the saved copy.' : 'No internet. Open the admin app once with internet first; after that it also opens offline.');
       throw e;
     });
   }).catch(function(e){ $('eIn').textContent = e.message; }).then(function(){ b.disabled = false; b.textContent = txt; });
@@ -396,7 +403,7 @@ function load(quiet){
   $('bLoad').textContent = 'LOADING…';
   api('apiAdminData', PIN, $('fFrom').value, $('fTo').value).then(function(d){
     if (my !== LOADS) return; // a newer period was asked for meanwhile
-    D = d; $('bLoad').textContent = 'LOAD'; SHOWN = { from:$('fFrom').value, to:$('fTo').value, cur:CUR && { site:CUR.site, week:CUR.week } };
+    D = d; PRES = d.presence || PRES; $('bLoad').textContent = 'LOAD'; SHOWN = { from:$('fFrom').value, to:$('fTo').value, cur:CUR && { site:CUR.site, week:CUR.week } };
     fillSelect('fSite', d.sites.map(function(s){ return [s.SiteID, s.SiteName]; }), 'All sites');
     fillSelect('fGuard', d.guards.map(function(g){ return [g.GuardID, g.Name + ' (' + g.GuardID + ')']; }), 'All guards');
     fillSelect('qRoute', d.routes.map(function(r){ var s = d.sites.filter(function(x){ return x.SiteID === r.SiteID; })[0]; return [r.RouteID, (s ? s.SiteName : r.SiteID) + ' – ' + r.RouteName]; }), 'All routes');
@@ -425,20 +432,60 @@ function filtered(){
 
 function render(){
   F = filtered(); renderCrumb();
-  renderKpis(); renderDays(); renderHeat(); renderLow(); renderIssues();
+  renderPres(); renderKpis(); renderDays(); renderHeat(); renderLow(); renderIssues();
   renderSites(); renderGuards(); renderPatrols(); renderDutyList(); renderCps(); renderChk(); renderFx('chk'); renderFx('grd');
 }
 
-function renderDutyList(){
+/* ---------- shifts and the green / red light */
+var PRES = null;
+function guardNow(id){ return ((PRES && PRES.list) || []).filter(function(x){ return x.GuardID === id; })[0]; }
+function isOn(x){ return !!(x && x.duty && !x.duty.end && new Date(x.duty.until) > new Date()); }
+function lampOf(id){ return !LIVE || !PRES ? ['old', 'Not known, offline'] : isOn(guardNow(id)) ? ['on', 'On duty'] : ['', 'Off duty']; }
+function lamp(id){ var l = lampOf(id); return '<i class="lamp ' + l[0] + '" data-lamp="' + esc(id) + '" role="img" aria-label="' + l[1] + '" title="' + l[1] + '"></i>'; }
+function paintLamps(){ [].forEach.call(document.querySelectorAll('[data-lamp]'), function(el){ var l = lampOf(el.getAttribute('data-lamp')); el.className = 'lamp ' + l[0]; el.title = l[1]; el.setAttribute('aria-label', l[1]); }); }
+function hrs(ms){ var m = Math.max(0, Math.round(ms / 60000)); return Math.floor(m / 60) + ' h ' + (m % 60) + ' min'; }
+function ago(t){ var m = Math.round((Date.now() - new Date(t)) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.floor(m / 60) + ' h ' + (m % 60) + ' min ago' : dtm(t); }
+function renderPres(){
+  paintLamps(); if (!PRES) return;
   var site = $('fSite').value, g = $('fGuard').value;
-  var rows = (D.duty || []).filter(function(d){ return (!site || d.SiteID === site) && (!g || d.GuardID === g); })
-    .sort(function(a,b){ return a.Timestamp < b.Timestamp ? 1 : -1; })
-    .map(function(d){
-      var link = d.PhotoLink ? '<a href="' + esc(d.PhotoLink) + '" target="_blank" rel="noopener">View photo</a>' : '';
-      var gps = d.DistanceM === '' || d.DistanceM == null ? (d.Latitude ? 'saved' : 'off') : num(d.DistanceM) + ' m';
-      return { c:[dtm(d.Timestamp), esc(d.SiteName), esc(d.SiteID), esc(d.GuardName), esc(d.GuardID), dtm(d.ValidUntil), num(d.PhotoAgeSec), esc(gps), esc(d.Note), link] };
-    });
-  $('tDuty').innerHTML = rows.length ? table(['Checked in','Site','Location ID','Guard','ID','Valid until','Photo age (s)','GPS','Note','Photo'], rows, [0,0,0,0,0,0,1,0,0,0], 'duty') : '<div class="empty">No duty check-ins in this period</div>';
+  [].forEach.call(document.querySelectorAll('[data-gsub]'), function(el){ el.textContent = LIVE ? 'Green = on duty, red = off duty. Checked at ' + tm(PRES.at) + ', again every minute.' : 'You are offline. This is how it was at ' + dtm(PRES.at) + '.'; });
+  [].forEach.call(document.querySelectorAll('[data-gnow]'), function(box){
+    var l = PRES.list.filter(function(x){
+      if (box.getAttribute('data-gnow') === 'all') return true;
+      var s = String(x.SiteIDs || 'ALL').toUpperCase(); return (!g || x.GuardID === g) && (!site || (isOn(x) ? x.duty.SiteID === site : s === 'ALL' || s.split(/[ ,]+/).indexOf(site.toUpperCase()) >= 0));
+    }).sort(function(p, q){ return isOn(q) - isOn(p) || String(p.Name).localeCompare(String(q.Name)); });
+    box.innerHTML = l.map(function(x){
+      var d = x.duty, on = isOn(x), t;
+      if (on) t = '<p><b>' + (LIVE ? 'On duty' : 'Was on duty') + ' since ' + dtm(d.since) + '</b> · ' + esc(d.SiteName) + '</p><p>' + d.rounds + (d.planned ? ' of ' + d.planned : '') + ' rounds done' + (x.patrol ? ' · <b>patrol now: ' + x.patrol.scanned + ' of ' + x.patrol.total + ' points</b>' : '') + '</p>';
+      else if (!d) t = '<p>Off duty · no shift yet</p>';
+      else t = '<p>Off duty · last shift at ' + esc(d.SiteName) + '</p><p>' + dtm(d.since) + ' to ' + (d.end ? '<b>' + dtm(d.end) + '</b> · ' + hrs(new Date(d.end) - new Date(d.since)) : '? · <b>did not log out</b>') + '</p>';
+      return '<div><div class="t">' + lamp(x.GuardID) + fxLink('grd', { guard:x.GuardID }, x.Name) + '</div>' + t + (x.seen ? '<p>Phone last seen ' + ago(x.seen) + '</p>' : '') + '</div>';
+    }).join('') || '<div class="empty">No guards</div>';
+  });
+}
+setInterval(function(){ if (PIN && LIVE && !document.hidden) api('apiAdminPresence', PIN).then(function(p){ if (p) { PRES = p; renderPres(); renderKpis(); } }).catch(function(){}); }, 60000);
+/* one entry per shift: start, end, hours, rounds done in it */
+function shiftsOf(duty, patrols, routes){
+  var l = (duty || []).slice().sort(function(p, q){ return p.Timestamp < q.Timestamp ? -1 : 1; });
+  return l.map(function(d, i){
+    var next = l.slice(i + 1).filter(function(q){ return q.GuardID === d.GuardID; })[0], until = d.EndTime || (next && next.Timestamp < d.ValidUntil ? next.Timestamp : d.ValidUntil);
+    var ps = patrols.filter(function(p){ return p.GuardID === d.GuardID && p.SiteID === d.SiteID && p.StartTime >= d.Timestamp && p.StartTime <= until; }).sort(function(p, q){ return p.StartTime < q.StartTime ? -1 : 1; });
+    var on = !d.EndTime && !next && new Date(d.ValidUntil) > new Date();
+    return { d:d, state:d.EndTime ? 'Ended' : on ? 'On duty' : 'No logout', ms:d.EndTime ? new Date(d.EndTime) - new Date(d.Timestamp) : 0, rounds:ps.filter(function(p){ return p.Status === 'Completed'; }).length,
+      planned:Math.max.apply(null, [0].concat((routes || []).filter(function(r){ return r.SiteID === d.SiteID && String(r.Active).toUpperCase() !== 'FALSE'; }).map(function(r){ return num(r.PatrolsPerShift); }))),
+      first:ps.length ? Math.round((new Date(ps[0].StartTime) - new Date(d.Timestamp)) / 60000) : null };
+  });
+}
+function shiftPlace(d, end){ var v = end ? d.EndDistanceM : d.DistanceM; return v === '' || v == null ? '' : num(v) + ' m'; }
+function viewShifts(){ var site = $('fSite').value, g = $('fGuard').value; return shiftsOf(D.duty, D.patrols, D.routes).filter(function(s){ return (!site || s.d.SiteID === site) && (!g || s.d.GuardID === g); }); }
+function renderDutyList(){
+  var link = function(u, t){ return u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener">' + t + '</a>' : '–'; };
+  var rows = viewShifts().reverse().map(function(s){
+    var d = s.d, pill = s.state === 'Ended' ? '<span class="pill p-ok">✓ Ended</span>' : s.state === 'On duty' ? '<span class="pill p-mut">… On duty</span>' : '<span class="pill p-warn">! No logout</span>';
+    return { c:[esc(d.GuardName), esc(d.SiteName), dtm(d.Timestamp), d.EndTime ? dtm(d.EndTime) : '–', d.EndTime ? hrs(s.ms) : '–', pill, s.rounds + (s.planned ? ' of ' + s.planned : ''), s.first == null ? '–' : s.first + ' min',
+      link(d.PhotoLink, 'Start photo'), d.EndTime && !d.EndPhotoLink ? '<span class="pill p-bad">! missing</span>' : link(d.EndPhotoLink, 'End selfie'), [shiftPlace(d) || '–', shiftPlace(d, 1) || '–'].join(' / '), esc([d.Note, d.EndNote].filter(Boolean).join(' · '))] };
+  });
+  $('tDuty').innerHTML = rows.length ? table(['Guard','Site','Shift start','Shift end','Hours','Status','Rounds done','First round after','Start photo','End selfie + ID','Distance from site, start / end','Note'], rows, [], 'duty') : '<div class="empty">No shifts in this period</div>';
 }
 
 function closed(p){ return p.Status !== 'In progress' && p.Status !== 'Checklist pending'; }
@@ -449,7 +496,13 @@ function renderKpis(){
   var missed = cl.reduce(function(a,p){ return a + Math.max(0, num(p.PointsTotal) - num(p.PointsScanned)); }, 0);
   var durs = done.map(function(p){ return num(p.DurationMin); }).filter(Boolean);
   var exps = done.map(function(p){ return num(p.ExpectedMin); }).filter(Boolean);
+  var sh = viewShifts(), en = sh.filter(function(s){ return s.state === 'Ended'; }), no = sh.filter(function(s){ return s.state === 'No logout'; }).length, st = $('fSite').value, gd = $('fGuard').value;
+  var onNow = PRES ? PRES.list.filter(function(x){ return isOn(x) && (!st || x.duty.SiteID === st) && (!gd || x.GuardID === gd); }) : [], pl = sh.length ? Math.max.apply(null, sh.map(function(s){ return s.planned; })) : 0;
   var k = [
+    ['On duty now', LIVE && PRES ? onNow.length : '–', LIVE ? onNow.map(function(x){ return esc(x.Name); }).join(', ') || 'nobody' : 'not known offline'],
+    ['Shifts', sh.length, en.length + ' ended with logout' + (no ? ' · ' + no + ' without' : '')],
+    ['Avg shift', en.length ? r1(avg(en.map(function(s){ return s.ms / 36e5; }))) + ' h' : '–', en.length ? r1(en.reduce(function(a, s){ return a + s.ms / 36e5; }, 0)) + ' h in total' : 'no ended shift yet'],
+    ['Rounds per shift', en.length ? r1(avg(en.map(function(s){ return s.rounds; }))) : '–', pl ? 'planned ' + pl + ', ended shifts only' : 'ended shifts only'],
     ['Patrols', ps.length, ps.filter(function(p){ return !closed(p); }).length + ' in progress now'],
     ['Completed', pct(done.length, cl.length) + '%', done.length + ' of ' + cl.length + ' closed patrols'],
     ['Avg score', cl.length ? Math.round(avg(cl.map(function(p){ return num(p.Score); }))) : '–', 'out of 100'],
@@ -540,7 +593,7 @@ document.addEventListener('click', function(e){
     t.desc = t.sortCol === i ? !t.desc : true; t.sortCol = i;
     function val(r){ var s = String(r.c[i]).replace(/<[^>]+>/g,''); var n = parseFloat(s.replace(/[^\d.\-]/g,'')); return t.numeric[i] && !isNaN(n) ? n : s.toLowerCase(); }
     t.rows.sort(function(a,b){ var x = val(a), y = val(b); return (x < y ? -1 : x > y ? 1 : 0) * (t.desc ? -1 : 1); });
-    wrap.innerHTML = tableHtml(key); return;
+    wrap.innerHTML = tableHtml(key); paintLamps(); return;
   }
   var tr = e.target.closest('tr.click');
   if (tr && !e.target.closest('a,button') && tr.getAttribute('data-pid')) openPatrol(tr.getAttribute('data-pid'));
@@ -575,7 +628,7 @@ function renderGuards(){
   var g = summarize(function(p){ return p.GuardID; });
   var rows = Object.keys(g).map(function(k){
     var x = g[k];
-    return { c:[fxLink('grd', { guard:k }, x.p.GuardName), esc(k), x.n, x.closed ? pct(x.done, x.closed) + '%' : '–', x.score.length ? scorePill(Math.round(avg(x.score))) : '–',
+    return { c:[lamp(k) + fxLink('grd', { guard:k }, x.p.GuardName), esc(k), x.n, x.closed ? pct(x.done, x.closed) + '%' : '–', x.score.length ? scorePill(Math.round(avg(x.score))) : '–',
       x.dur.length ? r1(avg(x.dur)) : '–', x.missed, x.ooo, x.rej, x.fast, x.gps, x.issues, dtm(x.last)] };
   });
   $('tGuards').innerHTML = rows.length ? table(['Guard','ID','Patrols','Completion','Avg score','Avg min','Missed pts','Out of order','Refused scans','Too fast','GPS flags','Issues reported','Last patrol'], rows, [0,0,1,1,1,1,1,1,1,1,1,1,0], 'guards') : '<div class="empty">No patrols</div>';
@@ -675,7 +728,7 @@ function renderFx(k){
     if (l === 'guard') { sb = esc(x) + ' · ' + esc((D.guards.filter(function(g){ return g.GuardID === x; })[0] || {}).Company || 'Guard'); ic = esc(nm.split(/\s+/).map(function(w){ return w.charAt(0); }).join('').slice(0, 2).toUpperCase()); }
     var bad = F.responses.filter(function(r){ return r.Flagged === 'YES' && F.byId[r.PatrolID] && fxKey(F.byId[r.PatrolID], l) === x && q.indexOf(F.byId[r.PatrolID]) >= 0; }).length, chk = q.filter(function(p){ return reviewOf(p).length; }).length, open = q.length - cl.length;
     var inside = l === 'guard' && i === 0 ? '' : l !== 'guard' ? q.reduce(function(a, p){ if (a.indexOf(p.GuardID) < 0) a.push(p.GuardID); return a; }, []).length : 0;
-    return '<button class="fold' + (q.length ? '' : ' none') + '" style="--c:' + c[0] + ';--t:' + c[1] + '" data-fx="' + fxAttr(k, next) + '"><div class="hd"><span class="ic' + (l === 'guard' ? ' rd' : '') + '">' + ic + '</span><div><div class="nm">' + esc(nm) + '</div><div class="sb">' + sb + '</div></div></div>' +
+    return '<button class="fold' + (q.length ? '' : ' none') + '" style="--c:' + c[0] + ';--t:' + c[1] + '" data-fx="' + fxAttr(k, next) + '"><div class="hd"><span class="ic' + (l === 'guard' ? ' rd' : '') + '">' + ic + '</span><div><div class="nm">' + (l === 'guard' ? lamp(x) : '') + esc(nm) + '</div><div class="sb">' + sb + '</div></div></div>' +
       (q.length ? '<div class="st"><span><b>' + q.length + '</b>patrol' + (q.length === 1 ? '' : 's') + '</span><span><b>' + (cl.length ? pct(done.length, cl.length) + '%' : '–') + '</b>completed</span><span><b>' + (cl.length ? Math.round(avg(cl.map(function(p){ return num(p.Score); }))) : '–') + '</b>avg score</span></div><div class="chips">' +
         (k === 'chk' && inside ? '<span class="pill p-mut">' + plural(inside, 'guard') + '</span>' : '') + (open ? '<span class="pill p-mut">' + open + ' in progress</span>' : '') +
         (bad ? '<span class="pill p-bad">! ' + plural(bad, 'checklist problem') + '</span>' : '<span class="pill p-ok">✓ No checklist problems</span>') + (chk ? '<span class="pill p-warn">! ' + chk + ' to check</span>' : '') + '</div>'
@@ -937,7 +990,7 @@ function buildExcel(d, site){
     [['Patrols', x.patrols, ['PatrolID','Date','SiteID','SiteName','RouteName','GuardID','GuardName','StartTime','ScansDoneTime','SubmittedTime','Status','PointsTotal','PointsScanned','OutOfOrder','RejectedScans','TooFast','GPSFlags','OfflineScans','DurationMin','ExpectedMin','ChecklistIssues','Score','EndReason']],
      ['Scans', x.scans, ['PatrolID','Timestamp','GuardID','Seq','CheckpointName','ExpectedSeq','Result','GapSec','Latitude','Longitude','AccuracyM','DistanceM','Note']],
      ['Checklist', x.resp, ['PatrolID','Timestamp','GuardID','Section','Question','Answer','Flagged','Comment','PhotoLink']],
-     ['Duty', x.duty, ['DutyID','Timestamp','GuardID','GuardName','ValidUntil','PhotoLink','PhotoAgeSec','Latitude','Longitude','AccuracyM','DistanceM','Note']]
+     ['Duty', x.duty, ['DutyID','Timestamp','GuardID','GuardName','ValidUntil','PhotoLink','PhotoAgeSec','Latitude','Longitude','AccuracyM','DistanceM','Note','EndTime','EndPhotoLink','EndDistanceM','EndNote']]
     ].forEach(function(t){
       var rows = [t[2]].concat(t[1].map(function(r){ return t[2].map(function(c){
         var v = r[c]; if (v == null) return '';
@@ -1063,7 +1116,12 @@ function buildReport(d, site, ws){
     return [(many ? esc(c.RouteID) + ' / ' : '') + esc(c.Seq), esc(c.Name), esc(c.Zone), ok.length, cl.filter(function(p){ return p.RouteID === c.RouteID && String(p.ScannedSeqs).split(',').map(Number).indexOf(num(c.Seq)) < 0; }).length, gp.length ? r1(avg(gp)) : '–', num(c.Seq) === 1 ? '–' : num(c.MinMinutesFromPrev), ok.filter(function(s){ return String(s.Result).indexOf('TOO_FAST') >= 0; }).length]; }), [0,0,0,1,1,1,1,1]);
   var pT = T(['No.','Start','Guard','Status','Points','Min','Score','Check because'], ps.map(function(p, i){ return [i + 1, dl(dayOf(p)) + ' ' + hm(p.StartTime), esc(p.GuardName), esc(p.Status), num(p.PointsScanned) + '/' + num(p.PointsTotal), p.DurationMin === '' ? '–' : num(p.DurationMin), p.Score === '' ? '–' : num(p.Score), esc(reviewOf(p).join(', '))]; }), [1,0,0,0,1,1,1,0]);
   var fT = flags.length ? T(['Time','Guard','Question','Answer','Remark'], flags.map(function(r){ var p = byId[r.PatrolID] || {}; return [dl(dayOf(p)) + ' ' + hm(r.Timestamp), esc(p.GuardName), esc(r.Question), '<b>' + esc(r.Answer) + '</b>', esc(r.Comment) + (r.PhotoLink ? ' <a href="' + esc(r.PhotoLink) + '">photo</a>' : '')]; }), []) : '<p>No checklist answer raised an issue. Checklists submitted: ' + done.length + '.</p>';
-  var dT = x.duty.length ? T(['Checked in','Guard','Valid until','GPS accuracy','Photo'], x.duty.map(function(q){ return [dl(ymd(new Date(q.Timestamp))) + ' ' + hm(q.Timestamp), esc(q.GuardName), hm(q.ValidUntil), q.AccuracyM === '' ? 'no location' : '± ' + num(q.AccuracyM) + ' m', q.PhotoLink ? '<a href="' + esc(q.PhotoLink) + '">Open photo</a>' : '']; }), []) : '<p>No duty check-in was recorded this week.</p>';
+  var shifts = shiftsOf(x.duty, ps, d.routes), pic = function(u, t){ return u ? '<a href="' + esc(u) + '">' + t + '</a>' : '–'; }, at = function(t){ return dl(ymd(new Date(t))) + ' ' + hm(t); };
+  var dT = shifts.length ? T(['Guard','Shift start','Shift end','Hours','Rounds','First round after','Photos','Note'], shifts.map(function(s){ var q = s.d;
+    return [esc(q.GuardName), at(q.Timestamp), q.EndTime ? at(q.EndTime) : s.state === 'On duty' ? 'on duty' : '<b>no logout</b>', q.EndTime ? hrs(s.ms) : '–', s.rounds + (s.planned ? ' of ' + s.planned : ''), s.first == null ? '–' : s.first + ' min', pic(q.PhotoLink, 'start') + ' / ' + pic(q.EndPhotoLink, 'end'), esc([q.Note, q.EndNote].filter(Boolean).join(' · '))]; }), []) : '<p>No shift was recorded this week.</p>';
+  var few = shifts.filter(function(s){ return s.state === 'Ended' && s.planned && s.rounds < s.planned; }).length, ended = shifts.filter(function(s){ return s.state === 'Ended'; }).length, nolo = shifts.filter(function(s){ return s.state === 'No logout'; }).length;
+  if (few) f.push('<b>' + few + ' of ' + ended + ' ended shifts</b> had fewer rounds than planned.');
+  if (nolo) f.push('<b>' + plural(nolo, 'shift') + '</b> ended without a logout, so the end time is not known.');
 
   /* one block per patrol, one after the other so the map server is not flooded */
   var blocks = [];
@@ -1093,7 +1151,7 @@ function buildReport(d, site, ws){
       '<div class="k">' + k.map(function(c){ return '<div><i>' + c[0] + '</i><b>' + c[1] + '</b><span>' + c[2] + '</span></div>'; }).join('') + '</div>' +
       '<h2>What stands out</h2>' + (ps.length ? '<ul>' + (f.length ? f : ['Nothing unusual this week.']).map(function(t){ return '<li>' + t + '</li>'; }).join('') + '</ul>' : '<p>No patrols were recorded at this location this week.</p>') +
       '<h2>When patrols started</h2><p class="m">Number of patrols started in each hour. Darker means more. Striped days have not happened yet.</p><div class="wide">' + grid + '</div>' +
-      (ps.length ? '<h2>Patrol list</h2><div class="wide">' + pT + '</div><h2>Guards</h2><div class="wide">' + gT + '</div>' : '') + '<h2>Checkpoints</h2><div class="wide">' + cT + '</div><h2>Checklist issues</h2><div class="wide">' + fT + '</div><h2>Duty check-ins</h2><div class="wide">' + dT + '</div><div class="sign"><div>Reviewed by</div><div>Signature</div><div>Date</div></div>' +
+      (ps.length ? '<h2>Patrol list</h2><div class="wide">' + pT + '</div><h2>Guards</h2><div class="wide">' + gT + '</div>' : '') + '<h2>Checkpoints</h2><div class="wide">' + cT + '</div><h2>Checklist issues</h2><div class="wide">' + fT + '</div><h2>Shifts</h2><div class="wide">' + dT + '</div><div class="sign"><div>Reviewed by</div><div>Signature</div><div>Date</div></div>' +
       (ps.length ? '<h2 class="rt">Route of each patrol</h2><p class="m">Black round numbers are accepted scans. White square numbers include a refused scan. The dashed line joins accepted scans in time order; it is not every step walked. A thin line ties a moved number to its true spot.</p>' + blocks.join('') : '') +
       '</div></body></html>';
   });
