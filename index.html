@@ -424,18 +424,37 @@ function startDutyCam(){
   dutyFlipText(); $('bDutyFlip').classList.remove('hidden');
   $('dutyPrev').classList.add('hidden'); $('dutyVid').classList.remove('hidden');
   $('bDutySnap').classList.remove('hidden'); $('bDutySend').classList.add('hidden'); $('bDutyRetake').classList.add('hidden');
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { dutyBlocked(); return; }
-  navigator.mediaDevices.getUserMedia({ video:{ facingMode:{ ideal: front ? 'user' : 'environment' }, width:{ ideal:1280 }, height:{ ideal:960 } }, audio:false })
-    .then(function(st){
+  $('bDutyRetake').textContent = 'Retake photo';
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { dutyBlocked({ name:'NoCamera' }); return; }
+  var face = front ? 'user' : 'environment';
+  // some phones refuse the first try (camera still busy, or size not supported): try again more simply before giving up
+  var tries = [{ facingMode:{ ideal:face }, width:{ ideal:1280 }, height:{ ideal:960 } }, { facingMode:face }, true], first = null;
+  function attempt(n){
+    return navigator.mediaDevices.getUserMedia({ video:tries[n], audio:false }).catch(function(e){
+      first = first || e;
+      if (turn !== S.dutyTurn || n + 1 >= tries.length || (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError'))) throw first;
+      return new Promise(function(ok){ setTimeout(ok, 700); }).then(function(){ if (turn !== S.dutyTurn) throw first; return attempt(n + 1); });
+    });
+  }
+  attempt(0).then(function(st){
       if (turn !== S.dutyTurn) { st.getTracks().forEach(function(t){ t.stop(); }); return; } // switched again or left meanwhile
       S.dutyStream = st; var v = $('dutyVid'); v.srcObject = st;
-      v.style.transform = front ? 'scaleX(-1)' : ''; // selfie preview like a mirror; the saved photo is the right way round
-      var pl = v.play(); if (pl && pl.catch) pl.catch(function(){}); })
-    .catch(function(){ if (turn === S.dutyTurn) dutyBlocked(); });
+      var got = ''; try { got = st.getVideoTracks()[0].getSettings().facingMode || ''; } catch(e){}
+      v.style.transform = (got ? got === 'user' : front) ? 'scaleX(-1)' : ''; // selfie preview like a mirror; the saved photo is the right way round
+      var pl = v.play(); if (pl && pl.catch) pl.catch(function(){});
+    })
+    .catch(function(e){ if (turn === S.dutyTurn) dutyBlocked(e); });
 }
-function dutyBlocked(){
-  $('bDutySnap').classList.add('hidden');
-  $('eDuty').textContent = 'Live camera is blocked. Allow the camera for this page (tap the icon next to the address), then reload. The duty photo can only be taken with the live camera.';
+function dutyBlocked(e){
+  var n = (e && e.name) || 'Unknown', m = String((e && e.message) || ''), t;
+  if (n === 'NoCamera') t = 'This browser cannot open the live camera. Open the link in Chrome (Android) or Safari (iPhone).';
+  else if (n === 'NotAllowedError' && /system/i.test(m)) t = 'The phone does not let this browser use the camera. Phone Settings > Apps > Chrome > Permissions > Camera > Allow. Then tap TRY AGAIN.';
+  else if (n === 'NotAllowedError' || n === 'SecurityError') t = 'Camera permission is off for this page. In Chrome: three dots > Settings > Site settings > Camera, and allow slp-noon.github.io. Then tap TRY AGAIN.';
+  else if (n === 'NotReadableError' || n === 'AbortError') t = 'The camera is busy or did not start. Close other apps and browser tabs that use the camera, then tap TRY AGAIN. If it still fails, restart the phone.';
+  else if (n === 'NotFoundError' || n === 'OverconstrainedError') t = 'This camera was not found. Tap the yellow button to use the other camera.';
+  else t = 'The camera did not start. Tap TRY AGAIN.';
+  $('bDutySnap').classList.add('hidden'); $('bDutyRetake').textContent = 'TRY AGAIN'; $('bDutyRetake').classList.remove('hidden');
+  $('eDuty').textContent = t + ' (' + n + (m ? ': ' + m.slice(0, 80) : '') + ')';
 }
 function stopDutyCam(){
   S.dutyTurn = (S.dutyTurn || 0) + 1;
