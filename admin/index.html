@@ -20,6 +20,8 @@
   .brand { font-weight:900; font-size:19px; letter-spacing:.5px; }
   .brand small { display:block; font-size:11px; letter-spacing:1.5px; font-weight:700; opacity:.7; }
   .filters { display:flex; gap:10px; align-items:end; flex-wrap:wrap; margin-left:auto; }
+  .repf { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:12px; } .repf label { font-size:11px; font-weight:800; letter-spacing:.5px; display:block; margin-bottom:3px; } .repf input, .repf select { width:100%; padding:9px 10px; border:2px solid var(--ink); border-radius:10px; font-size:16px; background:#fff; color:var(--ink); }
+  .repc { display:flex; flex-wrap:wrap; gap:8px 18px; align-items:center; margin:14px 0; } .repc label { display:flex; gap:6px; align-items:center; padding:4px 0; } .repc input { width:18px; height:18px; accent-color:var(--ink); }
   .filters label { font-size:11px; font-weight:800; letter-spacing:.5px; display:block; }
   .filters input, .filters select { padding:8px 10px; border:2px solid var(--ink); border-radius:10px; font-size:14px; background:#fff; }
   button { font:inherit; cursor:pointer; }
@@ -163,6 +165,7 @@
   <button data-v="vGuards">Guards</button>
   <button data-v="vPatrols">Patrols</button>
   <button data-v="vDuty">Shifts</button>
+  <button data-v="vRep">Reports</button>
   <button data-v="vCps">Checkpoints</button>
   <button data-v="vChk">Checklist</button>
   <button data-v="vQR">QR codes</button>
@@ -188,6 +191,12 @@
   <section class="view hidden" id="vGuards"><p id="repBar" class="hidden" style="margin:0 0 12px"></p><div id="fxGrd"></div><div class="panel" id="grdRoot"><h3>Guard performance</h3><div class="sub">Click a name to open that guard’s folder</div><div id="tGuards"></div></div></section>
   <section class="view hidden" id="vPatrols"><div class="panel"><h3>All patrols</h3><div class="sub">Click a patrol to see the route taken, time between points and the checklist</div><div id="tPatrols"></div></div></section>
   <section class="view hidden" id="vDuty"><div class="panel"><h3>Shifts</h3><div class="sub">A shift starts with the live duty photo and ends with a live selfie holding the ID card when the guard logs out. Open the photos to check the place and the card. The app cannot check these by itself.</div><div id="tDuty"></div></div></section>
+  <section class="view hidden" id="vRep"><div class="panel"><h3>Make your own report</h3><div class="sub">Choose the period, the site and the guard, then download. Shifts and rounds are picked by their start time.</div>
+    <div class="chips" id="rQuick" style="margin:12px 0"><button class="b light sm" data-q="today">Today</button><button class="b light sm" data-q="yday">Yesterday</button><button class="b light sm" data-q="week">This week</button><button class="b light sm" data-q="lweek">Last week</button><button class="b light sm" data-q="month">This month</button></div>
+    <div class="repf"><div><label for="rFrom">FROM DATE AND TIME</label><input type="datetime-local" id="rFrom"></div><div><label for="rTo">TO DATE AND TIME</label><input type="datetime-local" id="rTo"></div>
+      <div><label for="rSite">SITE</label><select id="rSite"><option value="">All sites</option></select></div><div><label for="rGuard">GUARD</label><select id="rGuard"><option value="">All guards</option></select></div></div>
+    <div class="repc"><b>What to include</b><label><input type="checkbox" id="rcShifts" checked> Shifts</label><label><input type="checkbox" id="rcRounds" checked> Rounds and scores</label><label><input type="checkbox" id="rcProblems" checked> Missed points and checklist problems</label><label><input type="checkbox" id="rcPhotos"> Photos</label><label><input type="checkbox" id="rcMaps"> Route maps and scans</label></div>
+    <button class="b" id="bRepPdf">DOWNLOAD PDF</button> <button class="b light" id="bRepXls">DOWNLOAD EXCEL</button><p id="rMsg" role="status" style="margin:12px 0 0;font-weight:700"></p></div></section>
   <section class="view hidden" id="vCps"><div class="panel"><h3>Checkpoints</h3><div class="sub">How often each point was scanned, missed or reached too fast</div><div id="tCps"></div></div></section>
   <section class="view hidden" id="vChk"><div id="fxChk"></div><div id="chkRoot">
     <div class="panel"><h3>Checklist analysis</h3><div class="sub">Per question: how often it was flagged</div><div id="tChkQ"></div></div>
@@ -218,7 +227,7 @@ function api(fn){
   var a = [].slice.call(arguments,1);
   if (IN_GOOGLE) return new Promise(function(res,rej){ var r = google.script.run.withSuccessHandler(res).withFailureHandler(function(e){ rej(e && e.message ? e : new Error(String(e))); }); r[fn].apply(r,a); });
   if (!LIVE) return local(fn, a);
-  return remote(fn, a).catch(function(e){ if (!e.net || !SAVED) throw e;
+  return remote(fn, a).catch(function(e){ if (!e.net || !SAVED || fn === 'apiAdminReport') throw e;
     if (fn === 'apiAdminPresence' && ++MISSED < 2 && navigator.onLine !== false) throw e; // one missed check of the lights is not "offline"
     LIVE = false; renderNet(); return local(fn, a); });
 }
@@ -231,7 +240,7 @@ function remote(fn, a){
   }).then(function(d){ MISSED = 0; return d; });
 }
 function remoteOnce(fn, a){
-  var ctl = new AbortController(), t = setTimeout(function(){ ctl.abort(); }, fn === 'apiAdminLogin' ? 20000 : 45000), dev = '';
+  var ctl = new AbortController(), t = setTimeout(function(){ ctl.abort(); }, fn === 'apiAdminLogin' ? 20000 : fn === 'apiAdminReport' ? 300000 : 45000), dev = '';
   try { dev = localStorage.getItem('slpadm_dev') || ''; } catch(e) {}
   return fetch(API_URL, { method:'POST', redirect:'follow', headers:{ 'Content-Type':'text/plain;charset=utf-8' }, body:JSON.stringify({ fn:fn, args:a, dev:dev }), signal:ctl.signal })
     .then(function(r){ if (!r.ok) throw new Error('status ' + r.status); return r.json(); })
@@ -330,7 +339,7 @@ function local(fn, a){
   if (!SAVED) return Promise.reject(new Error('No connection. Check the internet and try again.'));
   if (fn === 'apiAdminWeeks') return Promise.resolve(SAVED.weeks);
   if (fn === 'apiAdminPresence') return Promise.resolve(SAVED.data.presence);
-  if (fn !== 'apiAdminData') return Promise.reject(new Error('You are offline. The QR cards need internet.'));
+  if (fn !== 'apiAdminData') return Promise.reject(new Error(fn === 'apiAdminReport' ? 'You are offline. The PDF needs internet.' : 'You are offline. The QR cards need internet.'));
   var from = a[1], to = a[2], d = SAVED.data, ids = {}, inR = function(v){ v = dayAt(v); return v >= from && v <= to; };
   if (to < SAVED.from || from > SAVED.to) return Promise.reject(new Error('You are offline. Only ' + md(SAVED.from) + ' to ' + md(SAVED.to) + ' is saved on this device.'));
   var ps = d.patrols.filter(function(p){ return inR(p.Date); }); ps.forEach(function(p){ ids[p.PatrolID] = 1; });
@@ -418,6 +427,8 @@ function load(quiet){
     var y = window.scrollY; D = d; PRES = d.presence || PRES; SIG = sigOf(PRES); $('bLoad').textContent = 'LOAD'; SHOWN = { from:$('fFrom').value, to:$('fTo').value, cur:CUR && { site:CUR.site, week:CUR.week } };
     fillSelect('fSite', d.sites.map(function(s){ return [s.SiteID, s.SiteName]; }), 'All sites');
     fillSelect('fGuard', d.guards.map(function(g){ return [g.GuardID, g.Name + ' (' + g.GuardID + ')']; }), 'All guards');
+    fillSelect('rSite', d.sites.map(function(s){ return [s.SiteID, s.SiteName]; }), 'All sites'); fillSelect('rGuard', d.guards.map(function(g){ return [g.GuardID, g.Name + ' (' + g.GuardID + ')']; }), 'All guards');
+    if (!$('rFrom').value) repQuick('today');
     fillSelect('qRoute', d.routes.map(function(r){ var s = d.sites.filter(function(x){ return x.SiteID === r.SiteID; })[0]; return [r.RouteID, (s ? s.SiteName : r.SiteID) + ' – ' + r.RouteName]; }), 'All routes');
     render(); if (quiet) window.scrollTo(0, y);
   }).catch(function(e){ if (my !== LOADS) return; $('bLoad').textContent = 'LOAD';
@@ -1046,12 +1057,52 @@ function saveFile(blob, name){
   setTimeout(function(){ URL.revokeObjectURL(a.href); }, 60000);
 }
 function ofSite(d, site){
-  var f = function(l){ return (l || []).filter(function(x){ return x.SiteID === site; }); }, by = function(k){ return function(a,b){ return a[k] < b[k] ? -1 : a[k] > b[k] ? 1 : 0; }; };
+  var f = function(l){ return (l || []).filter(function(x){ return !site || x.SiteID === site; }); }, by = function(k){ return function(a,b){ return a[k] < b[k] ? -1 : a[k] > b[k] ? 1 : 0; }; };
   return { site:f(d.sites)[0] || siteOf(site), routes:f(d.routes), cps:f(d.checkpoints).filter(function(c){ return String(c.Active).toUpperCase() !== 'FALSE'; }).sort(by('Seq')),
     patrols:f(d.patrols).sort(by('StartTime')), scans:f(d.scans).sort(by('Timestamp')), resp:f(d.responses), duty:f(d.duty).sort(by('Timestamp')) };
 }
 
-/* ---------- Excel copy of one week */
+/* ---------- Reports page: any period, site and guard */
+function repQuick(q){
+  var t = ymd(new Date()), w = weekOf(t), r = { today:[t, t], yday:[addDays(t, -1), addDays(t, -1)], week:[w, addDays(w, 6)], lweek:[addDays(w, -7), addDays(w, -1)], month:[t.slice(0, 8) + '01', t] }[q];
+  $('rFrom').value = r[0] + 'T00:00'; $('rTo').value = r[1] + 'T23:59'; $('rMsg').textContent = '';
+}
+$('rQuick').onclick = function(e){ var q = e.target.getAttribute('data-q'); if (q) repQuick(q); };
+function repWish(){
+  var f = $('rFrom').value.slice(0, 16), t = $('rTo').value.slice(0, 16);
+  if (!f || !t) throw new Error('Choose the start and end date and time.');
+  if (t <= f) throw new Error('The end must be after the start.');
+  var o = { from:f, to:t, site:$('rSite').value, guard:$('rGuard').value };
+  ['Shifts','Rounds','Problems','Photos','Maps'].forEach(function(k){ o[k.toLowerCase()] = $('rc' + k).checked; });
+  var nm = function(id, all){ var s = $(id); return s.value ? s.options[s.selectedIndex].text.replace(/ \([^)]*\)$/, '') : all; };
+  o.name = ('Guard report - ' + nm('rSite', 'All sites') + ' - ' + nm('rGuard', 'All guards') + ' - ' + f.replace('T', ' ') + ' to ' + t.replace('T', ' ')).replace(/:/g, '.').replace(/[^A-Za-z0-9 .()\-]/g, ' ').replace(/ +/g, ' ');
+  return o;
+}
+function repRun(btn, work){
+  var o; try { o = repWish(); } catch(e) { $('rMsg').textContent = e.message; return; }
+  var bs = [$('bRepPdf'), $('bRepXls')], old = btn.textContent;
+  bs.forEach(function(b){ b.disabled = true; }); btn.textContent = 'MAKING IT…'; $('rMsg').textContent = 'Making your report. With photos or maps this can take a minute or two.';
+  return work(o).then(function(m){ $('rMsg').textContent = m; }, function(e){ $('rMsg').textContent = 'Not downloaded. ' + e.message; }).then(function(){ bs.forEach(function(b){ b.disabled = false; }); btn.textContent = old; });
+}
+function repCount(sh, ro, name){ return 'Downloaded: ' + name + ' (' + plural(sh, 'shift') + ', ' + plural(ro, 'round') + '). Look in your Downloads folder.'; }
+$('bRepPdf').onclick = function(){
+  return repRun(this, function(o){ var name = o.name + '.pdf'; delete o.name;
+    return api('apiAdminReport', PIN, o).then(function(r){
+      var b = atob(r.pdf), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
+      saveFile(new Blob([u], { type:'application/pdf' }), name); return repCount(r.shifts, r.rounds, name);
+    }); });
+};
+$('bRepXls').onclick = function(){
+  return repRun(this, function(o){
+    return api('apiAdminData', PIN, o.from.slice(0, 10), o.to.slice(0, 10)).then(function(d){
+      var a = new Date(o.from).getTime(), z = new Date(o.to).getTime() + 59999, ids = {}, inR = function(x, v){ var q = new Date(v).getTime(); return q >= a && q <= z && (!o.site || x.SiteID === o.site) && (!o.guard || x.GuardID === o.guard); };
+      var ps = d.patrols.filter(function(p){ return inR(p, p.StartTime); }), du = (d.duty || []).filter(function(x){ return inR(x, x.Timestamp); }); ps.forEach(function(p){ ids[p.PatrolID] = 1; });
+      return buildExcel(Object.assign({}, d, { patrols:ps, duty:du, scans:d.scans.filter(function(x){ return x.PatrolID ? ids[x.PatrolID] : inR(x, x.Timestamp); }), responses:d.responses.filter(function(x){ return ids[x.PatrolID]; }) }), '')
+        .then(function(blob){ saveFile(blob, o.name + '.xlsx'); return repCount(du.length, ps.length, o.name + '.xlsx'); });
+    }); });
+};
+
+/* ---------- Excel copy of a week or of the chosen period */
 function loadXlsx(){
   if (window.XLSX) return Promise.resolve();
   return new Promise(function(res, rej){ var s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = res; s.onerror = function(){ rej(new Error('no internet connection')); }; document.head.appendChild(s); });
@@ -1063,7 +1114,7 @@ function buildExcel(d, site){
     [['Patrols', x.patrols, ['PatrolID','Date','SiteID','SiteName','RouteName','GuardID','GuardName','StartTime','ScansDoneTime','SubmittedTime','Status','PointsTotal','PointsScanned','OutOfOrder','RejectedScans','TooFast','GPSFlags','OfflineScans','DurationMin','ExpectedMin','ChecklistIssues','Score','EndReason']],
      ['Scans', x.scans, ['PatrolID','Timestamp','GuardID','Seq','CheckpointName','ExpectedSeq','Result','GapSec','Latitude','Longitude','AccuracyM','DistanceM','Note']],
      ['Checklist', x.resp, ['PatrolID','Timestamp','GuardID','Section','Question','Answer','Flagged','Comment','PhotoLink']],
-     ['Duty', x.duty, ['DutyID','Timestamp','GuardID','GuardName','ValidUntil','PhotoLink','PhotoAgeSec','Latitude','Longitude','AccuracyM','DistanceM','Note','EndTime','EndPhotoLink','EndDistanceM','EndNote']]
+     ['Duty', x.duty, ['DutyID','Timestamp','GuardID','GuardName','SiteID','ValidUntil','PhotoLink','PhotoAgeSec','Latitude','Longitude','AccuracyM','DistanceM','Note','EndTime','EndPhotoLink','EndDistanceM','EndNote']]
     ].forEach(function(t){
       var rows = [t[2]].concat(t[1].map(function(r){ return t[2].map(function(c){
         var v = r[c]; if (v == null) return '';
