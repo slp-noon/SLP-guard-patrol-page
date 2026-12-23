@@ -13,7 +13,7 @@ self.addEventListener('fetch', function (e) {
   var r = e.request;
   if (r.method !== 'GET') return; // scans and logins always go to the server
   if (LIBS.indexOf(r.url) >= 0) { e.respondWith(caches.match(r.url).then(function (m) { return m || fetch(r); })); return; }
-  if (r.mode !== 'navigate') return;
+  if (r.mode !== 'navigate' || r.url.indexOf(self.registration.scope + 'admin') === 0) return; // the dashboard has its own helper
   // newest page first; the kept copy when there is no answer within 5 seconds
   e.respondWith(caches.open(CACHE).then(function (c) {
     var net = fetch(r).then(function (res) { if (res.ok) c.put('./', res.clone()); return res; });

@@ -1,0 +1,1148 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_blank">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SLP Guard Patrol – Control</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1C1B14">
+<meta name="apple-mobile-web-app-title" content="Patrol Admin">
+<link rel="manifest" href="https://slp-noon.github.io/SLP-guard-patrol-page/admin/admin.webmanifest">
+<link rel="icon" type="image/png" href="https://slp-noon.github.io/SLP-guard-patrol-page/admin-icon.png">
+<link rel="apple-touch-icon" href="https://slp-noon.github.io/SLP-guard-patrol-page/admin/icon-180.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Montserrat:wght@700;800;900&display=swap" media="print" onload="this.media='all'">
+<style>
+  :root { --y:#FEEE00; --ink:#1C1B14; --cream:#FFFDF2; --blue:#2445C2; --ok:#12805C; --bad:#C62828; --warn:#B26A00; --mut:#6B6957; --line:#ECE8CF; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#F7F5E8; color:var(--ink); font:14px/1.45 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  header { background:var(--y); padding:14px 22px; display:flex; align-items:center; gap:18px; flex-wrap:wrap; }
+  .brand { font-weight:900; font-size:19px; letter-spacing:.5px; }
+  .brand small { display:block; font-size:11px; letter-spacing:1.5px; font-weight:700; opacity:.7; }
+  .filters { display:flex; gap:10px; align-items:end; flex-wrap:wrap; margin-left:auto; }
+  .filters label { font-size:11px; font-weight:800; letter-spacing:.5px; display:block; }
+  .filters input, .filters select { padding:8px 10px; border:2px solid var(--ink); border-radius:10px; font-size:14px; background:#fff; }
+  button { font:inherit; cursor:pointer; }
+  .b { background:var(--ink); color:var(--y); border:0; border-radius:10px; padding:10px 16px; font-weight:800; }
+  .b.light { background:#fff; color:var(--ink); border:2px solid var(--ink); }
+  nav { display:flex; gap:4px; padding:0 22px; background:var(--y); overflow-x:auto; }
+  nav button { background:none; border:0; padding:10px 14px; font-weight:800; border-radius:10px 10px 0 0; white-space:nowrap; }
+  nav button.on { background:#F7F5E8; }
+  main { padding:18px 22px 60px; }
+  .kpis { display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:12px; }
+  .kpi { background:var(--cream); border-radius:14px; padding:14px 16px; border:1px solid var(--line); }
+  .kpi .v { font-size:30px; font-weight:900; line-height:1.1; }
+  .kpi .l { font-size:12px; font-weight:700; color:var(--mut); text-transform:uppercase; letter-spacing:.5px; }
+  .kpi .s { font-size:12px; color:var(--mut); }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:14px; }
+  @media (max-width:900px){ .grid2 { grid-template-columns:1fr; } }
+  .panel { background:#fff; border-radius:14px; padding:16px; border:1px solid var(--line); margin-top:14px; overflow:auto; }
+  .panel h3 { margin:0 0 4px; font-size:15px; }
+  .panel .sub { color:var(--mut); font-size:12px; margin-bottom:10px; }
+  table { border-collapse:collapse; width:100%; font-size:13px; }
+  th { text-align:left; font-size:11px; text-transform:uppercase; letter-spacing:.4px; color:var(--mut); border-bottom:2px solid var(--ink); padding:8px 8px; white-space:nowrap; cursor:pointer; }
+  td { padding:8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  tr.click { cursor:pointer; } tr.click:hover td { background:#FFFBD1; }
+  td.n, th.n { text-align:right; font-variant-numeric:tabular-nums; }
+  .pill { display:inline-block; padding:2px 8px; border-radius:20px; font-size:12px; font-weight:800; white-space:nowrap; }
+  .p-ok { background:#DDF2E8; color:var(--ok); } .p-bad { background:#FBE1E1; color:var(--bad); } .p-warn { background:#FFF0D6; color:var(--warn); } .p-mut { background:#EEE; color:#555; }
+  .legend { display:flex; gap:14px; font-size:12px; margin-bottom:6px; }
+  .legend i { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:5px; vertical-align:-1px; }
+  .tip { position:fixed; pointer-events:none; background:var(--ink); color:#fff; padding:6px 9px; border-radius:8px; font-size:12px; z-index:90; display:none; white-space:nowrap; }
+  .heat td { padding:0; border:2px solid #fff; height:24px; min-width:15px; text-align:center; font-size:10px; }
+  .heat th { font-size:9px; padding:1px; border:0; text-align:center; cursor:default; }
+  .heat td.lab { text-align:left; padding:0 6px; font-size:12px; white-space:nowrap; max-width:130px; overflow:hidden; text-overflow:ellipsis; background:#fff; }
+  .modal { position:fixed; inset:0; background:rgba(28,27,20,.5); display:none; align-items:flex-start; justify-content:center; z-index:80; overflow:auto; padding:30px 12px; }
+  .modal.show { display:flex; }
+  .modal .box { background:#fff; border-radius:16px; max-width:900px; width:100%; padding:22px; }
+  .tl { list-style:none; padding:0; margin:10px 0; }
+  .tl li { display:grid; grid-template-columns:34px 1fr auto; gap:10px; padding:8px 0; border-bottom:1px solid var(--line); align-items:center; }
+  .tl .n { width:30px; height:30px; border-radius:50%; background:var(--ok); color:#fff; display:grid; place-items:center; font-weight:900; }
+  .tl li.miss .n { background:var(--bad); } .tl li.rej .n { background:var(--warn); }
+  .net { display:flex; align-items:center; gap:8px 14px; flex-wrap:wrap; padding:7px 22px; font-size:12px; font-weight:700; background:#DDF2E8; color:#0B5A40; }
+  .net.off { background:#FFF0D6; color:#7A4700; } .net button { background:none; border:0; padding:4px 0; margin-left:auto; font-size:12px; color:inherit; text-decoration:underline; }
+  #login { max-width:360px; margin:80px auto; background:var(--cream); padding:26px; border-radius:18px; }
+  #login input { width:100%; padding:12px; font-size:18px; border:2px solid var(--ink); border-radius:10px; margin:10px 0; }
+  .err { color:var(--bad); font-weight:700; min-height:18px; }
+  .hidden { display:none !important; }
+  .empty { color:var(--mut); padding:20px; text-align:center; }
+  .locs { grid-template-columns:repeat(auto-fill,minmax(290px,1fr)); }
+  .loc { text-align:left; border:2px solid var(--line); } .loc:hover, .loc:focus-visible { border-color:var(--ink); }
+  .loc .nm { font-size:18px; font-weight:900; margin:2px 0 10px; } .loc .row { display:flex; gap:18px; margin-bottom:10px; font-size:12px; color:var(--mut); }
+  .loc .row b { display:block; font-size:22px; line-height:1.1; color:var(--ink); }
+  .crumb { font-size:15px; margin-bottom:4px; } .lnk { background:none; border:0; padding:0; color:var(--blue); text-decoration:underline; font-size:inherit; }
+  .b.sm { padding:7px 11px; font-size:12px; } .b:disabled { opacity:.6; cursor:wait; }
+  #crumb { background:var(--cream); border:1px solid var(--line); border-radius:14px; padding:12px 16px; margin-bottom:14px; }
+  .rmap { height:380px; position:relative; border-radius:12px; border:1px solid var(--line); background:#F4F2E6; margin-top:8px; z-index:0; }
+  .mk { display:grid; place-items:center; min-width:28px; height:28px; padding:0 7px; border-radius:14px; color:#fff; font-weight:900; font-size:13px; border:2px solid #fff; box-shadow:0 1px 4px rgba(0,0,0,.5); white-space:nowrap; transform:translate(-50%,-50%); width:max-content; }
+  .mk.plan { background:#fff !important; color:var(--mut); border:2px dashed var(--mut); box-shadow:none; }
+  .arr { color:var(--blue); font-size:16px; line-height:16px; width:16px; text-align:center; }
+  .mapnote { background:#FFF0D6; color:#7A4900; font-weight:700; border-radius:10px; padding:8px 12px; margin-top:8px; font-size:13px; }
+  /* look */
+  .brand, .kpi .v, .loc .nm, .panel h3, .fold .nm, .fxh h2, .log .hh b, .modal h2 { font-family:Montserrat,"Segoe UI",sans-serif; }
+  header { background:var(--ink); color:#fff; } header .brand { color:var(--y); display:flex; align-items:center; gap:12px; } header .brand small { color:#fff; opacity:.75; } header .brand svg { width:38px; height:44px; flex:0 0 38px; }
+  header .filters input, header .filters select { border-color:transparent; color:var(--ink); } header .b { background:var(--y); color:var(--ink); } header .b.light { background:transparent; color:#fff; border-color:rgba(255,255,255,.6); }
+  nav { background:var(--ink); padding-bottom:12px; gap:6px; } nav button { color:#fff; border-radius:20px; padding:8px 15px; } nav button:hover { background:rgba(255,255,255,.14); } nav button.on, nav button.on:hover { background:var(--y); color:var(--ink); }
+  button:focus-visible, a:focus-visible { outline:3px solid var(--blue); outline-offset:2px; }
+  .kpi { background:#fff; border-top:4px solid var(--y); box-shadow:0 2px 8px rgba(28,27,20,.06); } .kpi.bad { border-top-color:var(--bad); } .kpi.bad .v { color:var(--bad); } .kpi.good { border-top-color:var(--ok); }
+  .panel { box-shadow:0 2px 8px rgba(28,27,20,.06); } .panel h3 { font-size:17px; }
+  .loc { border:1px solid var(--line); border-top:4px solid var(--y); transition:transform .15s, box-shadow .15s; } .loc:hover { transform:translateY(-3px); box-shadow:0 8px 20px rgba(28,27,20,.14); }
+  /* folders */
+  .fxh { background:#fff; border:1px solid var(--line); border-radius:14px; padding:14px 18px; box-shadow:0 2px 8px rgba(28,27,20,.06); display:flex; gap:14px; align-items:center; flex-wrap:wrap; }
+  .fxh h2 { margin:2px 0 0; font-size:22px; line-height:1.2; } .fxh .wk { margin-left:auto; display:flex; gap:8px; align-items:center; font-weight:800; white-space:nowrap; } .fxh .lnk { font-weight:700; }
+  .folds { display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:26px 16px; margin-top:32px; }
+  .fold { position:relative; text-align:left; background:#fff; border:1px solid #E3DFC2; border-top:5px solid var(--c); border-radius:0 14px 14px 14px; padding:14px 16px; box-shadow:0 3px 10px rgba(28,27,20,.08); transition:transform .15s, box-shadow .15s; min-width:0; }
+  .fold::before { content:""; position:absolute; left:-1px; top:-17px; width:96px; height:13px; background:var(--c); border-radius:9px 14px 0 0; }
+  .fold:hover { transform:translateY(-4px); box-shadow:0 10px 24px rgba(28,27,20,.16); }
+  .fold, .loc { display:flex; flex-direction:column; justify-content:flex-start; } .lnk { text-align:left; } main a, .modal a { color:var(--blue); } @media (min-width:900px){ #kpis { grid-template-columns:repeat(4,1fr); } }
+  .fold .hd { display:flex; gap:12px; align-items:center; } .fold .nm { font-weight:800; font-size:17px; line-height:1.2; overflow-wrap:anywhere; } .fold .sb { font-size:12px; color:var(--mut); }
+  .fold .ic { flex:0 0 46px; height:46px; border-radius:12px; background:var(--c); color:var(--t); display:grid; place-items:center; font-weight:900; font-size:18px; line-height:1; text-align:center; } .fold .ic small { display:block; font-size:10px; letter-spacing:.5px; } .fold .ic.rd { border-radius:50%; }
+  .fold .st { display:flex; gap:16px; margin:12px 0 10px; font-size:12px; color:var(--mut); } .fold .st b { display:block; font-size:21px; line-height:1.1; color:var(--ink); }
+  .fold.none { box-shadow:none; background:#FBFAF1; } .fold.none .ic { opacity:.55; }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; }
+  .log { background:#fff; border:1px solid var(--line); border-left:6px solid var(--c); border-radius:14px; margin-top:14px; box-shadow:0 3px 10px rgba(28,27,20,.07); overflow:hidden; }
+  .log .hh { width:100%; background:none; border:0; text-align:left; padding:14px 18px; display:flex; gap:8px 18px; align-items:center; flex-wrap:wrap; } .log .hh:hover { background:#FFFDE3; } .log .hh b { font-size:17px; } .log .hh .t { font-weight:800; } .log .hh .ar { margin-left:auto; font-size:12px; font-weight:800; color:var(--blue); }
+  .log .bd { padding:4px 18px 18px; border-top:1px solid var(--line); } .log h4 { margin:14px 0 6px; font-size:12px; letter-spacing:.5px; text-transform:uppercase; color:var(--mut); }
+  .duo { display:grid; grid-template-columns:3fr 2fr; gap:18px; } .duo > div { min-width:0; } @media (max-width:900px){ .duo { grid-template-columns:1fr; } }
+  .steps { list-style:none; margin:0; padding:0; max-height:420px; overflow:auto; } .steps li { display:grid; grid-template-columns:30px 1fr auto; gap:10px; align-items:center; padding:6px 0; border-bottom:1px solid var(--line); font-size:13px; } .steps i { font-style:normal; width:26px; height:26px; border-radius:50%; color:#fff; font-weight:900; display:grid; place-items:center; font-size:12px; }
+  .steps .r { text-align:right; font-size:12px; } .steps .r b { display:block; font-size:13px; }
+  .secs { columns:2 380px; column-gap:14px; } .sec { break-inside:avoid; border:1px solid var(--line); border-radius:12px; margin-bottom:12px; overflow:hidden; } .sec .h { background:#FFF9B8; padding:7px 12px; font-weight:800; display:flex; justify-content:space-between; gap:8px; }
+  .sec .q { display:flex; justify-content:space-between; gap:12px; padding:7px 12px; border-top:1px solid var(--line); font-size:13px; } .sec .q.f { background:#FDEDED; } .sec .q b { white-space:nowrap; } .sec .q em { display:block; font-style:normal; color:var(--bad); font-weight:700; }
+  @media (max-width:600px){ main { padding:14px 12px 50px; } header, nav { padding-left:12px; padding-right:12px; } .filters { margin-left:0; } .fxh .wk { margin-left:0; } .secs { columns:1; } }
+  @media (prefers-reduced-motion:reduce){ .fold, .loc { transition:none; } .fold:hover, .loc:hover { transform:none; } }
+  /* QR cards */
+  .cards { display:grid; grid-template-columns:repeat(auto-fill,62mm); gap:4mm; } .cards .empty { grid-column:1/-1; } .sheet { display:contents; }
+  .qc { width:62mm; height:90mm; border:.7mm solid var(--c); border-radius:4mm; padding:2.5mm 3mm 2mm; background:#fff; color:#1C1B14; display:flex; flex-direction:column; justify-content:space-between; overflow:hidden; break-inside:avoid; page-break-inside:avoid; }
+  .qc .top { display:flex; align-items:center; gap:2.5mm; min-height:19mm; }
+  .qc .shape { width:19mm; height:19mm; flex:0 0 19mm; }
+  .qc .top > div { min-width:0; } .qc .ttl { font-weight:900; font-size:11.5pt; line-height:1.1; overflow-wrap:anywhere; }
+  .qc .meta { font-size:7.5pt; font-weight:700; line-height:1.25; }
+  .qc .qr { display:grid; place-items:center; } .qc .qr svg { width:50mm; height:50mm; display:block; }
+  .qc .foot { display:flex; justify-content:space-between; font-size:6.5pt; font-weight:700; }
+  @media print {
+    header, nav, .noprint, .tip { display:none !important; }
+    body { background:#fff; } main { padding:0; }
+    @page { size:A4 portrait; margin:8mm; }
+    /* 9 cards per A4 page */
+    .cards { display:block; margin:0 !important; } .sheet { display:grid; grid-template-columns:repeat(3,62mm); grid-auto-rows:90mm; gap:4mm; } .sheet:not(:last-child) { break-after:page; page-break-after:always; }
+    .view:not(#vQR) { display:none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="tip" id="tip"></div>
+
+<div id="login">
+  <div class="brand">SLP GUARD PATROL<small>CONTROLLER DASHBOARD</small></div>
+  <input id="apin" type="password" placeholder="Admin PIN" inputmode="numeric">
+  <button class="b" id="bIn" style="width:100%">OPEN DASHBOARD</button>
+  <div class="err" id="eIn"></div>
+</div>
+
+<div id="app" class="hidden">
+<header>
+  <div class="brand"><svg viewBox="0 0 38 44" aria-hidden="true"><path d="M19 1L36 7L34.500 25L19 43L3.500 25L2 7Z" fill="#FEEE00"/><path d="M11 22l6 6 11-13" fill="none" stroke="#1C1B14" stroke-width="4.500" stroke-linecap="round" stroke-linejoin="round"/></svg><div>SLP GUARD PATROL<small>CONTROLLER DASHBOARD · ALL SITES</small></div></div>
+  <div class="filters">
+    <div><label>FROM</label><input type="date" id="fFrom"></div>
+    <div><label>TO</label><input type="date" id="fTo"></div>
+    <div><label>SITE</label><select id="fSite"><option value="">All sites</option></select></div>
+    <div><label>GUARD</label><select id="fGuard"><option value="">All guards</option></select></div>
+    <button class="b" id="bLoad">LOAD</button>
+    <button class="b light" id="bCsv">EXPORT CSV</button>
+  </div>
+</header>
+<div class="net noprint hidden" id="net" role="status"><span id="netT"></span><button id="bWipe">Log out and delete saved copy</button></div>
+<nav id="nav">
+  <button data-v="vLoc" class="on">Locations</button>
+  <button data-v="vOver">Overview</button>
+  <button data-v="vSites">Sites</button>
+  <button data-v="vGuards">Guards</button>
+  <button data-v="vPatrols">Patrols</button>
+  <button data-v="vDuty">Duty check-ins</button>
+  <button data-v="vCps">Checkpoints</button>
+  <button data-v="vChk">Checklist</button>
+  <button data-v="vQR">QR codes</button>
+</nav>
+<main>
+  <section class="view" id="vLoc"><div id="locBox"><div class="empty">Loading locations…</div></div></section>
+  <div id="crumb" class="hidden noprint"></div>
+  <section class="view hidden" id="vOver">
+    <div class="kpis" id="kpis"></div>
+    <div class="grid2">
+      <div class="panel"><h3>Patrols per day</h3><div class="sub">Completed vs not completed (timed out, ended early, checklist missing, in progress)</div>
+        <div class="legend"><span><i style="background:var(--ok)"></i>Completed</span><span><i style="background:var(--bad)"></i>Not completed</span></div>
+        <div id="chDays"></div></div>
+      <div class="panel"><h3>Patrol coverage by hour</h3><div class="sub">Patrols started per site and hour of day. Empty cells = hours with no patrol.</div><div id="chHeat"></div></div>
+    </div>
+    <div class="grid2">
+      <div class="panel"><h3>Needs attention</h3><div class="sub">Lowest-scoring patrols in this period</div><div id="lowList"></div></div>
+      <div class="panel"><h3>Latest checklist issues</h3><div class="sub">Answers that raised a flag</div><div id="issList"></div></div>
+    </div>
+  </section>
+  <section class="view hidden" id="vSites"><div class="panel"><h3>Sites</h3><div class="sub">Click a column to sort</div><div id="tSites"></div></div></section>
+  <section class="view hidden" id="vGuards"><div id="fxGrd"></div><div class="panel" id="grdRoot"><h3>Guard performance</h3><div class="sub">Click a name to open that guard’s folder</div><div id="tGuards"></div></div></section>
+  <section class="view hidden" id="vPatrols"><div class="panel"><h3>All patrols</h3><div class="sub">Click a patrol to see the route taken, time between points and the checklist</div><div id="tPatrols"></div></div></section>
+  <section class="view hidden" id="vDuty"><div class="panel"><h3>Duty check-ins</h3><div class="sub">Live photo each guard took when reporting for duty (camera only, no uploads). Open the photo to check the place and the time stamp on it.</div><div id="tDuty"></div></div></section>
+  <section class="view hidden" id="vCps"><div class="panel"><h3>Checkpoints</h3><div class="sub">How often each point was scanned, missed or reached too fast</div><div id="tCps"></div></div></section>
+  <section class="view hidden" id="vChk"><div id="fxChk"></div><div id="chkRoot">
+    <div class="panel"><h3>Checklist analysis</h3><div class="sub">Per question: how often it was flagged</div><div id="tChkQ"></div></div>
+    <div class="panel"><h3>All flagged answers</h3><div id="tChkF"></div></div>
+  </div></section>
+  <section class="view hidden" id="vQR">
+    <div class="panel noprint"><h3>Print checkpoint QR codes</h3>
+      <div class="sub">Each checkpoint gets its own colour, shape and number, and a unique code. Prints 9 cards per A4 page, in colour or black and white. In the print window choose A4 and scale 100%. Cut, laminate (matt is best), and fix at the point (inside/outside) in a tamper-evident holder.</div>
+      <select id="qRoute" style="padding:8px;border:2px solid var(--ink);border-radius:10px"></select>
+      <button class="b" id="bQR">SHOW CARDS</button> <button class="b light" onclick="window.print()">PRINT</button>
+    </div>
+    <div class="cards" id="cards" style="margin-top:14px"></div>
+  </section>
+</main>
+</div>
+
+<div class="modal" id="modal"><div class="box" id="mbox"></div></div>
+
+<script>
+var PIN = '', D = null, F = null;
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+/* This same file runs inside Google (needs internet) and on GitHub (keeps an encrypted copy, so it also opens offline). */
+var API_URL = 'https://script.google.com/macros/s/AKfycbxxzb2SlJmgRZYCRMx1tzTzARZuFL0KZB2hNbmgP3LdUC1RYLuQ7frl4U4NR5oIb_5-/exec';
+var IN_GOOGLE = !!(window.google && google.script && google.script.run);
+var LIVE = IN_GOOGLE, SAVED = null, KEY = null, BUSY = false, FRESH = 0, NOTE = '';
+function api(fn){
+  var a = [].slice.call(arguments,1);
+  if (IN_GOOGLE) return new Promise(function(res,rej){ var r = google.script.run.withSuccessHandler(res).withFailureHandler(function(e){ rej(e && e.message ? e : new Error(String(e))); }); r[fn].apply(r,a); });
+  if (!LIVE) return local(fn, a);
+  return remote(fn, a).catch(function(e){ if (!e.net || !SAVED) throw e; LIVE = false; renderNet(); return local(fn, a); });
+}
+function remote(fn, a){
+  var ctl = new AbortController(), t = setTimeout(function(){ ctl.abort(); }, fn === 'apiAdminLogin' ? 20000 : 45000), dev = '';
+  try { dev = localStorage.getItem('slpadm_dev') || ''; } catch(e) {}
+  return fetch(API_URL, { method:'POST', redirect:'follow', headers:{ 'Content-Type':'text/plain;charset=utf-8' }, body:JSON.stringify({ fn:fn, args:a, dev:dev }), signal:ctl.signal })
+    .then(function(r){ if (!r.ok) throw new Error('status ' + r.status); return r.json(); })
+    .then(function(j){ clearTimeout(t); return j; }, function(){ clearTimeout(t); var e = new Error('No connection. Check the internet and try again.'); e.net = true; throw e; })
+    .then(function(j){
+      if (!j.ok) throw new Error(j.error || 'Server error.');
+      if (fn === 'apiAdminLogin' && j.data.dev) try { localStorage.setItem('slpadm_dev', j.data.dev); } catch(e) {}
+      return j.data;
+    });
+}
+function ymd(d){ return d.getFullYear() + '-' + ('0'+(d.getMonth()+1)).slice(-2) + '-' + ('0'+d.getDate()).slice(-2); }
+function dt(s){ return s ? new Date(s) : null; }
+function tm(s){ var d = dt(s); return d ? d.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) : ''; }
+function dtm(s){ var d = dt(s); return d ? d.toLocaleDateString([], {day:'2-digit', month:'short'}) + ' ' + tm(s) : ''; }
+function dayOf(p){ // local day of a patrol, also when the date arrives as a moment in world time
+  var v = String(p.Date || ''); if (v.length <= 10) return v;
+  try { return new Date(v).toLocaleDateString('en-CA', { timeZone:(D && D.tz) || 'Asia/Dubai' }); } catch(e) { return ymd(new Date(v)); }
+}
+function dayAt(v){ return dayOf({ Date:v }); }
+function num(v){ return Number(v) || 0; }
+function avg(a){ return a.length ? a.reduce(function(x,y){ return x+y; },0) / a.length : 0; }
+function r1(x){ return Math.round(x*10)/10; }
+function pct(a,b){ return b ? Math.round(100*a/b) : 0; }
+function statusPill(s){
+  var c = s === 'Completed' ? 'p-ok' : (s === 'In progress' || s === 'Checklist pending') ? 'p-mut' : s === 'Checklist missing' ? 'p-warn' : 'p-bad';
+  var ic = s === 'Completed' ? '✓ ' : (c === 'p-mut' ? '… ' : '! ');
+  return '<span class="pill ' + c + '">' + ic + esc(s) + '</span>';
+}
+function scorePill(v){ if (v === '' || v == null) return ''; v = num(v); return '<span class="pill ' + (v >= 85 ? 'p-ok' : v >= 60 ? 'p-warn' : 'p-bad') + '">' + v + '</span>'; }
+
+/* ---------- tooltip */
+var tip = $('tip');
+document.addEventListener('mousemove', function(e){
+  var t = e.target.closest && e.target.closest('[data-tip]');
+  if (!t) { tip.style.display = 'none'; return; }
+  tip.innerHTML = t.getAttribute('data-tip'); tip.style.display = 'block';
+  tip.style.left = Math.min(e.clientX + 12, innerWidth - tip.offsetWidth - 8) + 'px'; tip.style.top = (e.clientY + 14) + 'px';
+});
+
+/* ---------- login */
+$('bIn').onclick = function(){
+  var p = $('apin').value.trim(); $('eIn').textContent = '';
+  if (!IN_GOOGLE) { openSite(p); return; }
+  api('apiAdminLogin', p).then(function(){ PIN = p; sessionStorage.setItem('slpp_a', p); start(); }).catch(function(e){ $('eIn').textContent = e.message; });
+};
+$('apin').addEventListener('keydown', function(e){ if (e.key === 'Enter') $('bIn').click(); });
+function start(){
+  $('login').classList.add('hidden'); $('app').classList.remove('hidden');
+  var ws = weekOf(ymd(new Date()));
+  $('fFrom').value = ws; $('fTo').value = addDays(ws, 6);
+  load(); loadWeeks();
+}
+(function(){ var p = IN_GOOGLE && sessionStorage.getItem('slpp_a'); if (p) { api('apiAdminLogin', p).then(function(){ PIN = p; start(); }).catch(function(){}); } })();
+
+/* ---------- offline copy (GitHub page only): the last 2 weeks, encrypted with the PIN, kept on this device */
+var KEEP_MS = 14 * 864e5;
+function store(mode, f){
+  return new Promise(function(res, rej){
+    var o = indexedDB.open('slpadm', 1);
+    o.onupgradeneeded = function(){ o.result.createObjectStore('kv'); };
+    o.onerror = function(){ rej(o.error); };
+    o.onsuccess = function(){ var db = o.result, t = db.transaction('kv', mode), q = f(t.objectStore('kv')); t.oncomplete = function(){ db.close(); res(q.result); }; t.onerror = t.onabort = function(){ db.close(); rej(t.error); }; };
+  });
+}
+function readCopy(){ return store('readonly', function(s){ return s.get('copy'); }).catch(function(){ return null; }); }
+function wipeCopy(){ SAVED = KEY = null; return store('readwrite', function(s){ return s.delete('copy'); }).catch(function(){}); }
+function makeKey(pin, salt){
+  return crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveKey']).then(function(k){
+    return crypto.subtle.deriveKey({ name:'PBKDF2', hash:'SHA-256', salt:salt, iterations:310000 }, k, { name:'AES-GCM', length:256 }, false, ['encrypt','decrypt']);
+  }).then(function(k){ return { salt:salt, key:k }; });
+}
+/* gives 'none', 'wrong' (the PIN does not open it) or 'ok' */
+function openCopy(pin){
+  return readCopy().then(function(r){
+    if (!r) return 'none';
+    if (Date.now() - r.at > KEEP_MS) return wipeCopy().then(function(){ return 'none'; });
+    return makeKey(pin, r.salt).then(function(k){
+      return crypto.subtle.decrypt({ name:'AES-GCM', iv:r.iv }, k.key, r.box).then(function(b){ SAVED = JSON.parse(new TextDecoder().decode(b)); KEY = k; return 'ok'; });
+    }).catch(function(){ return 'wrong'; });
+  });
+}
+function keepCopy(){
+  var pin = PIN, from = addDays(weekOf(ymd(new Date())), -7), to = addDays(from, 13);
+  return Promise.all([remote('apiAdminData', [pin, from, to]), remote('apiAdminWeeks', [pin]), KEY || makeKey(pin, crypto.getRandomValues(new Uint8Array(16)))]).then(function(r){
+    if (PIN !== pin) return; // logged out meanwhile
+    var c = { at:Date.now(), from:from, to:to, data:r[0], weeks:{ sites:r[1].sites, weeks:r[1].weeks.filter(function(x){ return x.week >= from && x.week <= to; }) } }, iv = crypto.getRandomValues(new Uint8Array(12));
+    KEY = r[2];
+    return crypto.subtle.encrypt({ name:'AES-GCM', iv:iv }, r[2].key, new TextEncoder().encode(JSON.stringify(c))).then(function(box){
+      if (PIN !== pin) return;
+      return store('readwrite', function(s){ return s.put({ at:c.at, salt:r[2].salt, iv:iv, box:box }, 'copy'); });
+    }).then(function(){ if (PIN === pin) { SAVED = c; NOTE = ''; } });
+  }).catch(function(e){ if (!e.net) NOTE = 'The offline copy could not be saved on this device.'; }).then(renderNet);
+}
+/* answers from the saved copy what the server would answer */
+function local(fn, a){
+  if (!SAVED) return Promise.reject(new Error('No connection. Check the internet and try again.'));
+  if (fn === 'apiAdminWeeks') return Promise.resolve(SAVED.weeks);
+  if (fn !== 'apiAdminData') return Promise.reject(new Error('You are offline. The QR cards need internet.'));
+  var from = a[1], to = a[2], d = SAVED.data, ids = {}, inR = function(v){ v = dayAt(v); return v >= from && v <= to; };
+  if (to < SAVED.from || from > SAVED.to) return Promise.reject(new Error('You are offline. Only ' + md(SAVED.from) + ' to ' + md(SAVED.to) + ' is saved on this device.'));
+  var ps = d.patrols.filter(function(p){ return inR(p.Date); }); ps.forEach(function(p){ ids[p.PatrolID] = 1; });
+  return Promise.resolve(Object.assign({}, d, { patrols:ps, duty:(d.duty || []).filter(function(x){ return inR(x.Timestamp); }),
+    scans:d.scans.filter(function(x){ return ids[x.PatrolID] || (!x.PatrolID && inR(x.Timestamp)); }), responses:d.responses.filter(function(r){ return ids[r.PatrolID]; }) }));
+}
+function stamp(t){ var d = new Date(t); return d.toLocaleDateString('en-GB', { day:'numeric', month:'short' }) + ', ' + d.toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' }); }
+function renderNet(){
+  if (IN_GOOGLE || !PIN) return;
+  var wait = BUSY && !FRESH;
+  $('net').classList.remove('hidden'); $('net').classList.toggle('off', !LIVE);
+  $('netT').textContent = (LIVE ? 'ONLINE' + (SAVED ? ' · copy saved ' + stamp(SAVED.at) + ', opens offline too' : '')
+    : (wait ? 'SAVED COPY from ' : 'OFFLINE · last updated ') + (SAVED ? stamp(SAVED.at) + ' · holds ' + md(SAVED.from) + ' to ' + md(SAVED.to) : '–') + (wait ? ' · getting the latest…' : '')) + (NOTE ? ' · ' + NOTE : '');
+}
+function openSite(p){
+  var b = $('bIn'), txt = b.textContent; if (!p || b.disabled) return;
+  b.disabled = true; b.textContent = 'OPENING…';
+  openCopy(p).then(function(st){
+    if (st === 'ok') { PIN = p; start(); refresh(); return; } // show the saved copy at once, then the latest
+    return remote('apiAdminLogin', [p]).then(function(){ PIN = p; KEY = null; LIVE = true; FRESH = Date.now(); start(); renderNet(); keepCopy(); }, function(e){
+      if (e.net) throw new Error(st === 'wrong' ? 'No internet, and this PIN does not open the saved copy.' : 'No internet. Open the dashboard once with internet first; after that it also opens offline.');
+      throw e;
+    });
+  }).catch(function(e){ $('eIn').textContent = e.message; }).then(function(){ b.disabled = false; b.textContent = txt; });
+}
+/* asks the server again; when it answers, the screen and the saved copy are brought up to date */
+function refresh(){
+  if (IN_GOOGLE || !PIN || BUSY) return;
+  BUSY = true; renderNet();
+  remote('apiAdminLogin', [PIN]).then(function(){
+    LIVE = true; FRESH = Date.now(); NOTE = ''; load(true); loadWeeks(); return keepCopy();
+  }).catch(function(e){
+    LIVE = false; FRESH = FRESH || 1;
+    if (/Wrong admin PIN/.test(e.message)) return logOut('The admin PIN was changed. Enter the new one.');
+    if (!e.net) NOTE = e.message;
+  }).then(function(){ BUSY = false; renderNet(); });
+}
+/* forgets everything on this device; the reload clears what was on the screen */
+function logOut(msg){
+  PIN = ''; LOADS++;
+  return wipeCopy().then(function(){
+    try { localStorage.removeItem('slpadm_dev'); sessionStorage.setItem('slpadm_msg', msg || ''); } catch(e) {}
+    location.reload();
+  });
+}
+if (!IN_GOOGLE) {
+  try { $('eIn').textContent = sessionStorage.getItem('slpadm_msg') || ''; sessionStorage.removeItem('slpadm_msg'); } catch(e) {}
+  $('bWipe').onclick = function(){ if (confirm('Log out and delete the patrols saved on this device? The records in the Google Sheet stay safe.')) logOut(); };
+  addEventListener('online', refresh);
+  addEventListener('offline', function(){ if (SAVED) { LIVE = false; renderNet(); } });
+  document.addEventListener('visibilitychange', function(){ if (!document.hidden && (!LIVE || Date.now() - FRESH > 120000)) refresh(); });
+  setInterval(function(){ if (!LIVE && !document.hidden) refresh(); }, 30000);
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function(){});
+  // the guard app shares this address: put its own page back in case its older helper kept this one in its place
+  if (window.caches) caches.keys().then(function(ks){
+    ks.forEach(function(k){
+      if (k.indexOf('slpp-') === 0) fetch('../', { cache:'no-store' }).then(function(r){ if (r.ok) return caches.open(k).then(function(c){ return c.put('../', r); }); }).catch(function(){});
+    });
+  }).catch(function(){});
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function(){});
+}
+
+/* ---------- nav */
+[].forEach.call(document.querySelectorAll('#nav button'), function(b){
+  b.onclick = function(){
+    [].forEach.call(document.querySelectorAll('#nav button'), function(x){ x.classList.toggle('on', x === b); });
+    [].forEach.call(document.querySelectorAll('.view'), function(v){ v.classList.toggle('hidden', v.id !== b.getAttribute('data-v')); });
+    $('crumb').classList.toggle('hidden', !CUR || b.getAttribute('data-v') === 'vLoc');
+    if (D && b.getAttribute('data-v') === 'vChk') renderFx('chk'); if (D && b.getAttribute('data-v') === 'vGuards') renderFx('grd');
+  };
+});
+
+/* ---------- data */
+$('bLoad').onclick = function(){ if (!IN_GOOGLE) { if (LIVE) { FRESH = Date.now(); keepCopy(); } else refresh(); } if (CUR && ($('fFrom').value !== CUR.week || $('fTo').value !== addDays(CUR.week, 6))) CUR = null; load(); loadWeeks(); if (!$('vLoc').classList.contains('hidden')) go('vOver'); };
+$('fSite').onchange = $('fGuard').onchange = function(){ if (CUR && $('fSite').value !== CUR.site) CUR = null; if (D) render(); if (!$('vLoc').classList.contains('hidden')) go('vOver'); };
+var LOADS = 0, SHOWN = null;
+function load(quiet){
+  var my = ++LOADS;
+  $('bLoad').textContent = 'LOADING…';
+  api('apiAdminData', PIN, $('fFrom').value, $('fTo').value).then(function(d){
+    if (my !== LOADS) return; // a newer period was asked for meanwhile
+    D = d; $('bLoad').textContent = 'LOAD'; SHOWN = { from:$('fFrom').value, to:$('fTo').value, cur:CUR && { site:CUR.site, week:CUR.week } };
+    fillSelect('fSite', d.sites.map(function(s){ return [s.SiteID, s.SiteName]; }), 'All sites');
+    fillSelect('fGuard', d.guards.map(function(g){ return [g.GuardID, g.Name + ' (' + g.GuardID + ')']; }), 'All guards');
+    fillSelect('qRoute', d.routes.map(function(r){ var s = d.sites.filter(function(x){ return x.SiteID === r.SiteID; })[0]; return [r.RouteID, (s ? s.SiteName : r.SiteID) + ' – ' + r.RouteName]; }), 'All routes');
+    render();
+  }).catch(function(e){ if (my !== LOADS) return; $('bLoad').textContent = 'LOAD';
+    if (D && SHOWN) { $('fFrom').value = SHOWN.from; $('fTo').value = SHOWN.to; CUR = SHOWN.cur; render(); } // back to the period that is on screen
+    if (!quiet) alert(e.message);
+  });
+}
+function fillSelect(id, pairs, all){
+  var cur = $(id).value;
+  $(id).innerHTML = '<option value="">' + all + '</option>' + pairs.map(function(p){ return '<option value="' + esc(p[0]) + '">' + esc(p[1]) + '</option>'; }).join('');
+  $(id).value = cur;
+}
+function filtered(){
+  var site = $('fSite').value, g = $('fGuard').value;
+  var ps = D.patrols.filter(function(p){ return (!site || p.SiteID === site) && (!g || p.GuardID === g); });
+  var ids = {}; ps.forEach(function(p){ ids[p.PatrolID] = p; });
+  return {
+    patrols: ps,
+    scans: D.scans.filter(function(s){ return s.PatrolID ? ids[s.PatrolID] : ((!site || s.SiteID === site) && (!g || s.GuardID === g)); }),
+    responses: D.responses.filter(function(r){ return ids[r.PatrolID]; }),
+    byId: ids
+  };
+}
+
+function render(){
+  F = filtered(); renderCrumb();
+  renderKpis(); renderDays(); renderHeat(); renderLow(); renderIssues();
+  renderSites(); renderGuards(); renderPatrols(); renderDutyList(); renderCps(); renderChk(); renderFx('chk'); renderFx('grd');
+}
+
+function renderDutyList(){
+  var site = $('fSite').value, g = $('fGuard').value;
+  var rows = (D.duty || []).filter(function(d){ return (!site || d.SiteID === site) && (!g || d.GuardID === g); })
+    .sort(function(a,b){ return a.Timestamp < b.Timestamp ? 1 : -1; })
+    .map(function(d){
+      var link = d.PhotoLink ? '<a href="' + esc(d.PhotoLink) + '" target="_blank" rel="noopener">View photo</a>' : '';
+      var gps = d.DistanceM === '' || d.DistanceM == null ? (d.Latitude ? 'saved' : 'off') : num(d.DistanceM) + ' m';
+      return { c:[dtm(d.Timestamp), esc(d.SiteName), esc(d.SiteID), esc(d.GuardName), esc(d.GuardID), dtm(d.ValidUntil), num(d.PhotoAgeSec), esc(gps), esc(d.Note), link] };
+    });
+  $('tDuty').innerHTML = rows.length ? table(['Checked in','Site','Location ID','Guard','ID','Valid until','Photo age (s)','GPS','Note','Photo'], rows, [0,0,0,0,0,0,1,0,0,0], 'duty') : '<div class="empty">No duty check-ins in this period</div>';
+}
+
+function closed(p){ return p.Status !== 'In progress' && p.Status !== 'Checklist pending'; }
+
+function renderKpis(){
+  var ps = F.patrols, done = ps.filter(function(p){ return p.Status === 'Completed'; });
+  var cl = ps.filter(closed);
+  var missed = cl.reduce(function(a,p){ return a + Math.max(0, num(p.PointsTotal) - num(p.PointsScanned)); }, 0);
+  var durs = done.map(function(p){ return num(p.DurationMin); }).filter(Boolean);
+  var exps = done.map(function(p){ return num(p.ExpectedMin); }).filter(Boolean);
+  var k = [
+    ['Patrols', ps.length, ps.filter(function(p){ return !closed(p); }).length + ' in progress now'],
+    ['Completed', pct(done.length, cl.length) + '%', done.length + ' of ' + cl.length + ' closed patrols'],
+    ['Avg score', cl.length ? Math.round(avg(cl.map(function(p){ return num(p.Score); }))) : '–', 'out of 100'],
+    ['Avg duration', durs.length ? r1(avg(durs)) + ' min' : '–', exps.length ? 'expected ' + r1(avg(exps)) + ' min' : ''],
+    ['Missed checkpoints', missed, 'on closed patrols'],
+    ['Refused scans', ps.reduce(function(a,p){ return a + num(p.RejectedScans); },0), 'wrong order / repeat / wrong route'],
+    ['Too-fast scans', ps.reduce(function(a,p){ return a + num(p.TooFast); },0), 'possible skipped walking'],
+    ['Checklist issues', F.responses.filter(function(r){ return r.Flagged === 'YES'; }).length, 'flagged answers']
+  ];
+  $('kpis').innerHTML = k.map(function(x){ var red = /Missed|Refused|Too-fast|issues/.test(x[0]) && num(x[1]); return '<div class="kpi' + (red ? ' bad' : x[0] === 'Completed' && x[1] === '100%' ? ' good' : '') + '"><div class="l">' + x[0] + '</div><div class="v">' + x[1] + '</div><div class="s">' + x[2] + '</div></div>'; }).join('');
+}
+
+function renderDays(){
+  var from = new Date($('fFrom').value + 'T00:00:00'), to = new Date($('fTo').value + 'T00:00:00');
+  var days = []; for (var d = new Date(from); d <= to && days.length < 93; d.setDate(d.getDate()+1)) days.push(ymd(d));
+  var m = {}; days.forEach(function(x){ m[x] = { ok:0, no:0 }; });
+  F.patrols.forEach(function(p){ var k = dayOf(p); if (m[k]) { if (p.Status === 'Completed') m[k].ok++; else m[k].no++; } });
+  var max = Math.max(1, Math.max.apply(null, days.map(function(x){ return m[x].ok + m[x].no; })));
+  var W = 640, H = 220, pad = 28, bw = Math.max(4, (W - pad) / days.length - 4);
+  var s = '<svg viewBox="0 0 ' + W + ' ' + (H + 24) + '" style="width:100%;height:auto">';
+  [0, .5, 1].forEach(function(f){ var y = H - f*(H-10); s += '<line x1="' + pad + '" x2="' + W + '" y1="' + y + '" y2="' + y + '" stroke="#ECE8CF"/><text x="' + (pad-6) + '" y="' + (y+4) + '" font-size="10" text-anchor="end" fill="#6B6957">' + Math.round(f*max) + '</text>'; });
+  days.forEach(function(x, i){
+    var v = m[x], X = pad + 2 + i * ((W - pad) / days.length);
+    var hOk = (H-10) * v.ok / max, hNo = (H-10) * v.no / max;
+    var t = esc(x) + '<br>Completed: ' + v.ok + '<br>Not completed: ' + v.no;
+    s += '<g data-tip="' + t + '"><rect x="' + X + '" y="10" width="' + bw + '" height="' + (H-10) + '" fill="transparent"/>';
+    if (v.ok) s += '<rect x="' + X + '" y="' + (H - hOk) + '" width="' + bw + '" height="' + hOk + '" rx="3" fill="#12805C"/>';
+    if (v.no) s += '<rect x="' + X + '" y="' + (H - hOk - hNo) + '" width="' + bw + '" height="' + Math.max(0, hNo - 2) + '" rx="3" fill="#C62828"/>';
+    s += '</g>';
+    if (days.length <= 14 || i % Math.ceil(days.length / 10) === 0) s += '<text x="' + (X + bw/2) + '" y="' + (H + 16) + '" font-size="10" text-anchor="middle" fill="#6B6957">' + x.slice(5) + '</text>';
+  });
+  $('chDays').innerHTML = s + '</svg>';
+}
+
+function renderHeat(){
+  var site = $('fSite').value;
+  var sites = D.sites.filter(function(s){ return !site || s.SiteID === site; });
+  var m = {};
+  F.patrols.forEach(function(p){ var h = dt(p.StartTime).getHours(); var k = p.SiteID + '|' + h; m[k] = (m[k] || 0) + 1; });
+  var max = Math.max(1, Math.max.apply(null, Object.keys(m).map(function(k){ return m[k]; }).concat([1])));
+  var ramp = ['#EAF0FD','#C5D3F7','#94ADEE','#5F82E0','#2445C2','#152C85'];
+  var h = '<table class="heat"><tr><th></th>';
+  for (var i = 0; i < 24; i++) h += '<th>' + i + '</th>';
+  h += '</tr>';
+  sites.forEach(function(s){
+    h += '<tr><td class="lab">' + esc(s.SiteName) + '</td>';
+    for (var i = 0; i < 24; i++) {
+      var v = m[s.SiteID + '|' + i] || 0;
+      var c = v ? ramp[Math.min(5, Math.ceil(5 * v / max))] : '#F4F2E6';
+      h += '<td style="background:' + c + ';color:' + (v / max > .5 ? '#fff' : '#1C1B14') + '" data-tip="' + esc(s.SiteName) + ' · ' + i + ':00–' + i + ':59<br>' + v + ' patrol(s) started">' + (v || '') + '</td>';
+    }
+    h += '</tr>';
+  });
+  $('chHeat').innerHTML = sites.length ? h + '</table>' : '<div class="empty">No sites</div>';
+}
+
+function renderLow(){
+  var l = F.patrols.filter(closed).sort(function(a,b){ return num(a.Score) - num(b.Score); }).slice(0, 8);
+  $('lowList').innerHTML = l.length ? table(['Time','Site','Guard','Status','Points','Score'], l.map(function(p){
+    return { id:p.PatrolID, c:[dtm(p.StartTime), esc(p.SiteName), esc(p.GuardName), statusPill(p.Status), num(p.PointsScanned) + '/' + num(p.PointsTotal), scorePill(p.Score)] };
+  }), [0,0,0,0,1,1]) : '<div class="empty">No closed patrols in this period</div>';
+}
+function renderIssues(){
+  var l = F.responses.filter(function(r){ return r.Flagged === 'YES'; }).sort(function(a,b){ return a.Timestamp < b.Timestamp ? 1 : -1; }).slice(0, 10);
+  $('issList').innerHTML = l.length ? table(['Time','Site','Question','Answer','Remark'], l.map(function(r){
+    var p = F.byId[r.PatrolID] || {};
+    return { id:r.PatrolID, c:[dtm(r.Timestamp), esc(p.SiteName), esc(r.Question), '<b>' + esc(r.Answer) + '</b>', esc(r.Comment) + (r.PhotoLink ? ' <a href="' + esc(r.PhotoLink) + '">photo</a>' : '')] };
+  })) : '<div class="empty">No checklist issues in this period</div>';
+}
+
+/* ---------- generic sortable table */
+var TBL = {};
+function table(heads, rows, numeric, key){
+  key = key || ('t' + Math.random().toString(36).slice(2));
+  TBL[key] = { heads:heads, rows:rows, numeric:numeric || [] };
+  return '<div data-tbl="' + key + '">' + tableHtml(key) + '</div>';
+}
+function tableHtml(key){
+  var t = TBL[key];
+  var h = '<table><tr>' + t.heads.map(function(x, i){ return '<th class="' + (t.numeric[i] ? 'n' : '') + '" data-sort="' + i + '">' + x + (t.sortCol === i ? (t.desc ? ' ▼' : ' ▲') : '') + '</th>'; }).join('') + '</tr>';
+  h += t.rows.map(function(r){ return '<tr class="' + (r.id ? 'click' : '') + '" data-pid="' + esc(r.id || '') + '">' + r.c.map(function(c, i){ return '<td class="' + (t.numeric[i] ? 'n' : '') + '">' + (c == null ? '' : c) + '</td>'; }).join('') + '</tr>'; }).join('');
+  return h + '</table>';
+}
+document.addEventListener('click', function(e){
+  var th = e.target.closest('th[data-sort]');
+  if (th) {
+    var wrap = th.closest('[data-tbl]'), key = wrap.getAttribute('data-tbl'), t = TBL[key], i = +th.getAttribute('data-sort');
+    t.desc = t.sortCol === i ? !t.desc : true; t.sortCol = i;
+    function val(r){ var s = String(r.c[i]).replace(/<[^>]+>/g,''); var n = parseFloat(s.replace(/[^\d.\-]/g,'')); return t.numeric[i] && !isNaN(n) ? n : s.toLowerCase(); }
+    t.rows.sort(function(a,b){ var x = val(a), y = val(b); return (x < y ? -1 : x > y ? 1 : 0) * (t.desc ? -1 : 1); });
+    wrap.innerHTML = tableHtml(key); return;
+  }
+  var tr = e.target.closest('tr.click');
+  if (tr && !e.target.closest('a,button') && tr.getAttribute('data-pid')) openPatrol(tr.getAttribute('data-pid'));
+  if (e.target.id === 'modal' || e.target.id === 'mClose') $('modal').classList.remove('show');
+});
+
+/* ---------- group summaries */
+function summarize(keyFn){
+  var g = {};
+  F.patrols.forEach(function(p){
+    var k = keyFn(p); var x = g[k] = g[k] || { n:0, done:0, closed:0, score:[], dur:[], exp:[], missed:0, ooo:0, fast:0, rej:0, gps:0, issues:0, last:'', p:p };
+    x.n++; if (p.Status === 'Completed') x.done++;
+    if (closed(p)) { x.closed++; x.score.push(num(p.Score)); x.missed += Math.max(0, num(p.PointsTotal) - num(p.PointsScanned)); }
+    if (p.Status === 'Completed' && num(p.DurationMin)) x.dur.push(num(p.DurationMin));
+    if (num(p.ExpectedMin)) x.exp.push(num(p.ExpectedMin));
+    x.ooo += num(p.OutOfOrder); x.fast += num(p.TooFast); x.rej += num(p.RejectedScans); x.gps += num(p.GPSFlags); x.issues += num(p.ChecklistIssues);
+    if (p.StartTime > x.last) x.last = p.StartTime;
+  });
+  return g;
+}
+function renderSites(){
+  var g = summarize(function(p){ return p.SiteID; });
+  var site = $('fSite').value;
+  var rows = D.sites.filter(function(s){ return !site || s.SiteID === site; }).map(function(s){
+    var x = g[s.SiteID] || { n:0, done:0, closed:0, score:[], dur:[], exp:[], missed:0, ooo:0, fast:0, rej:0, gps:0, issues:0, last:'' };
+    return { c:[esc(s.SiteName), esc(s.SiteID), x.n, x.done, x.closed ? pct(x.done, x.closed) + '%' : '–', x.score.length ? scorePill(Math.round(avg(x.score))) : '–',
+      x.dur.length ? r1(avg(x.dur)) : '–', x.exp.length ? r1(avg(x.exp)) : '–', x.missed, x.rej, x.fast, x.gps, x.issues, x.last ? dtm(x.last) : '<span class="pill p-bad">! none</span>'] };
+  });
+  $('tSites').innerHTML = table(['Site','Location ID','Patrols','Completed','Completion','Avg score','Avg min','Expected min','Missed pts','Refused scans','Too fast','GPS flags','Checklist issues','Last patrol'], rows, [0,0,1,1,1,1,1,1,1,1,1,1,1,0], 'sites');
+}
+function renderGuards(){
+  var g = summarize(function(p){ return p.GuardID; });
+  var rows = Object.keys(g).map(function(k){
+    var x = g[k];
+    return { c:[fxLink('grd', { guard:k }, x.p.GuardName), esc(k), x.n, x.closed ? pct(x.done, x.closed) + '%' : '–', x.score.length ? scorePill(Math.round(avg(x.score))) : '–',
+      x.dur.length ? r1(avg(x.dur)) : '–', x.missed, x.ooo, x.rej, x.fast, x.gps, x.issues, dtm(x.last)] };
+  });
+  $('tGuards').innerHTML = rows.length ? table(['Guard','ID','Patrols','Completion','Avg score','Avg min','Missed pts','Out of order','Refused scans','Too fast','GPS flags','Issues reported','Last patrol'], rows, [0,0,1,1,1,1,1,1,1,1,1,1,0], 'guards') : '<div class="empty">No patrols</div>';
+}
+function renderPatrols(){
+  var rows = F.patrols.slice().sort(function(a,b){ return a.StartTime < b.StartTime ? 1 : -1; }).map(function(p){
+    var flags = [];
+    if (num(p.OutOfOrder)) flags.push(p.OutOfOrder + ' out of order');
+    if (num(p.TooFast)) flags.push(p.TooFast + ' too fast');
+    if (num(p.OfflineScans)) flags.push(p.OfflineScans + ' offline');
+    if (num(p.RejectedScans)) flags.push(p.RejectedScans + ' refused');
+    if (num(p.GPSFlags)) flags.push(p.GPSFlags + ' GPS');
+    return { id:p.PatrolID, c:[dtm(p.StartTime), esc(p.SiteName), esc(p.RouteName), fxLink('grd', { guard:p.GuardID, site:p.SiteID, day:dayOf(p) }, p.GuardName), statusPill(p.Status), num(p.PointsScanned) + '/' + num(p.PointsTotal),
+      p.DurationMin === '' ? '' : num(p.DurationMin), p.ExpectedMin, esc(flags.join(', ')), num(p.ChecklistIssues), scorePill(p.Score)] };
+  });
+  $('tPatrols').innerHTML = rows.length ? table(['Start','Site','Route','Guard','Status','Points','Min','Expected','Flags','Issues','Score'], rows, [0,0,0,0,0,1,1,1,0,1,1], 'patrols') : '<div class="empty">No patrols in this period</div>';
+}
+function renderCps(){
+  var site = $('fSite').value;
+  var cps = D.checkpoints.filter(function(c){ return !site || c.SiteID === site; });
+  var patrolsByRoute = {};
+  F.patrols.filter(closed).forEach(function(p){ (patrolsByRoute[p.RouteID] = patrolsByRoute[p.RouteID] || []).push(p); });
+  var rows = cps.map(function(c){
+    var ok = F.scans.filter(function(s){ return s.CheckpointID === c.CheckpointID && String(s.Result).indexOf('OK') === 0; });
+    var fast = ok.filter(function(s){ return String(s.Result).indexOf('TOO_FAST') >= 0; }).length;
+    var rej = F.scans.filter(function(s){ return s.CheckpointID === c.CheckpointID && String(s.Result).indexOf('REJECTED') === 0; }).length;
+    var pr = patrolsByRoute[c.RouteID] || [];
+    var missed = pr.filter(function(p){ return String(p.ScannedSeqs).split(',').map(Number).indexOf(num(c.Seq)) < 0; }).length;
+    var gaps = ok.filter(function(s){ return num(s.Seq) !== 1 && s.GapSec !== ''; }).map(function(s){ return num(s.GapSec) / 60; });
+    var site = D.sites.filter(function(s){ return s.SiteID === c.SiteID; })[0];
+    return { c:[esc(site ? site.SiteName : c.SiteID), esc(c.RouteID), c.Seq, esc(c.Name), esc(c.Zone), ok.length, missed, pr.length ? pct(missed, pr.length) + '%' : '–',
+      gaps.length ? r1(avg(gaps)) : '–', c.MinMinutesFromPrev, fast, rej] };
+  });
+  $('tCps').innerHTML = table(['Site','Route','#','Checkpoint','Zone','Scanned','Missed','Missed %','Avg min from prev','Min expected','Too fast','Refused'], rows, [0,0,1,0,0,1,1,1,1,1,1,1], 'cps');
+}
+function renderChk(){
+  var q = {};
+  F.responses.forEach(function(r){ var x = q[r.ItemID] = q[r.ItemID] || { sec:r.Section, q:r.Question, n:0, f:0, ans:{} }; x.n++; if (r.Flagged === 'YES') x.f++; if (r.Answer) x.ans[r.Answer] = (x.ans[r.Answer] || 0) + 1; });
+  var rows = Object.keys(q).sort().map(function(k){
+    var x = q[k];
+    var dist = Object.keys(x.ans).map(function(a){ return esc(a) + ' ' + x.ans[a]; }).join(' · ');
+    return { c:[esc(k), esc(x.sec), esc(x.q), x.n, x.f, x.n ? (x.f ? '<b>' + pct(x.f, x.n) + '%</b>' : '0%') : '–', dist] };
+  });
+  $('tChkQ').innerHTML = rows.length ? table(['ID','Section','Question','Answered','Flagged','Flag rate','Answers'], rows, [0,0,0,1,1,1,0], 'chkq') : '<div class="empty">No checklists submitted in this period</div>';
+  var fl = F.responses.filter(function(r){ return r.Flagged === 'YES'; }).map(function(r){
+    var p = F.byId[r.PatrolID] || {};
+    return { id:r.PatrolID, c:[dtm(r.Timestamp), esc(p.SiteName), esc(p.GuardName), esc(r.Question), '<b>' + esc(r.Answer) + '</b>', esc(r.Comment), r.PhotoLink ? '<a href="' + esc(r.PhotoLink) + '">open</a>' : ''] };
+  });
+  $('tChkF').innerHTML = fl.length ? table(['Time','Site','Guard','Question','Answer','Remark','Photo'], fl, [], 'chkf') : '<div class="empty">No flagged answers</div>';
+}
+
+/* ---------- folders. Checklist tab: location > day > guard > patrol logs. Guards tab: guard > location > day > patrol logs */
+var FX = { chk:{}, grd:{} }, FXM = { chk:[], grd:[] }, FXO = {};
+var FXL = { chk:['site','day','guard'], grd:['guard','site','day'] }, FXT = { site:['#FEEE00','#1C1B14'], day:['#2445C2','#fff'], guard:['#1C1B14','#FEEE00'] };
+function fxKey(p, l){ return l === 'site' ? p.SiteID : l === 'day' ? dayOf(p) : p.GuardID; }
+function fxName(l, v){
+  if (l === 'day') return gb(v, { weekday:'long', day:'numeric', month:'long', year:'numeric' });
+  if (l === 'site') return siteOf(v).SiteName;
+  var g = D.guards.filter(function(x){ return x.GuardID === v; })[0] || {}, p = D.patrols.filter(function(x){ return x.GuardID === v; })[0] || {}; return g.Name || p.GuardName || v;
+}
+function fxAttr(k, p){ return esc(JSON.stringify({ k:k, p:p })); }
+function fxLink(k, p, t){ return '<button class="lnk" data-fx="' + fxAttr(k, p) + '">' + esc(t) + '</button>'; }
+function plural(n, w){ return n + ' ' + w + (n === 1 ? '' : 's'); }
+function dutyOf(p){ return (D.duty || []).filter(function(d){ return d.PhotoLink && d.GuardID === p.GuardID && d.SiteID === p.SiteID && d.Timestamp <= p.StartTime && p.StartTime <= d.ValidUntil; }).pop(); }
+/* same numbering as "Round" in the Google Sheet: per location and day, in start order */
+function roundOf(p){ return D.patrols.filter(function(x){ return x.SiteID === p.SiteID && dayOf(x) === dayOf(p) && x.PatrolID <= p.PatrolID; }).length; }
+
+function renderFx(k){
+  var box = $(k === 'chk' ? 'fxChk' : 'fxGrd'), from = $('fFrom').value, to = $('fTo').value, path = {}, order = FXL[k], i;
+  FXM[k].forEach(function(m){ try { m.remove(); } catch(e){} }); FXM[k] = [];
+  for (i = 0; i < 3; i++) { var v = FX[k][order[i]]; if (!v || (order[i] === 'day' && (v < from || v > to))) break; path[order[i]] = v; }
+  FX[k] = path;
+  $(k === 'chk' ? 'chkRoot' : 'grdRoot').classList.toggle('hidden', i > 0);
+  var ps = F.patrols.filter(function(p){ return order.slice(0, i).every(function(l){ return fxKey(p, l) === path[l]; }); });
+  /* where you are */
+  var up = {}, cr = [i ? fxLink(k, {}, k === 'chk' ? 'All locations' : 'All guards') : '<b>' + (k === 'chk' ? 'All locations' : 'All guards') + '</b>'];
+  order.slice(0, i).forEach(function(l, n){ up[l] = path[l]; cr.push(n === i - 1 ? '<b>' + esc(fxName(l, path[l])) + '</b>' : fxLink(k, up, fxName(l, path[l]))); });
+  var wk = weekOf(from) === from && addDays(from, 6) === to;
+  var h = '<div class="fxh"><div><div>' + cr.join(' › ') + '</div><h2>' + (i ? esc(fxName(order[i-1], path[order[i-1]])) : k === 'chk' ? 'Patrol folders by location' : 'Patrol folders by guard') + '</h2><div class="sb">' +
+    (i === 3 ? plural(ps.length, 'patrol') + ', newest first' : 'Open a ' + { site:'location', day:'day', guard:'guard' }[order[i]] + ' folder' ) + '</div></div>' +
+    '<div class="wk"><button class="b sm" data-wk="-7" aria-label="Previous week">‹</button><span>' + (wk ? weekName(from) : md(from) + ' to ' + md(to)) + '</span><button class="b sm" data-wk="7" aria-label="Next week">›</button></div></div>';
+  if (i === 3) { box.innerHTML = h + logsHtml(k, ps); if (box.offsetParent) drawLogs(k); return; }
+
+  var l = order[i], keys = [], today = ymd(new Date());
+  ps.forEach(function(p){ var x = fxKey(p, l); if (keys.indexOf(x) < 0) keys.push(x); });
+  if (l === 'site' && k === 'chk') D.sites.forEach(function(s){ if (String(s.Active).toUpperCase() !== 'FALSE' && (!$('fSite').value || $('fSite').value === s.SiteID) && keys.indexOf(s.SiteID) < 0) keys.push(s.SiteID); });
+  if (l === 'day') {
+    if (k === 'chk') for (var d = from, n = 0; d <= to && d <= today && n < 14; d = addDays(d, 1), n++) if (keys.indexOf(d) < 0) keys.push(d); // a day without patrols is worth seeing
+    keys.sort().reverse();
+  } else keys.sort(function(a, b){ return fxName(l, a).localeCompare(fxName(l, b)); });
+  box.innerHTML = h + (keys.length ? '<div class="folds">' + keys.map(function(x){
+    var q = ps.filter(function(p){ return fxKey(p, l) === x; }), cl = q.filter(closed), done = q.filter(function(p){ return p.Status === 'Completed'; }), next = {}, c = FXT[l];
+    order.slice(0, i).forEach(function(y){ next[y] = path[y]; }); next[l] = x;
+    var nm = fxName(l, x), sb = '', ic = '';
+    if (l === 'site') { sb = esc(x) + (siteOf(x).City ? ' · ' + esc(siteOf(x).City) : ''); ic = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" aria-hidden="true"><path d="M3 21V9l9-5 9 5v12M7 21v-8h10v8M7 17h10"/></svg>'; }
+    if (l === 'day') { nm = gb(x, { weekday:'long' }); sb = gb(x, { day:'numeric', month:'long', year:'numeric' }) + (x === today ? ' · today' : ''); ic = '<span>' + pd(x).getDate() + '<small>' + gb(x, { month:'short' }).toUpperCase().slice(0, 3) + '</small></span>'; }
+    if (l === 'guard') { sb = esc(x) + ' · ' + esc((D.guards.filter(function(g){ return g.GuardID === x; })[0] || {}).Company || 'Guard'); ic = esc(nm.split(/\s+/).map(function(w){ return w.charAt(0); }).join('').slice(0, 2).toUpperCase()); }
+    var bad = F.responses.filter(function(r){ return r.Flagged === 'YES' && F.byId[r.PatrolID] && fxKey(F.byId[r.PatrolID], l) === x && q.indexOf(F.byId[r.PatrolID]) >= 0; }).length, chk = q.filter(function(p){ return reviewOf(p).length; }).length, open = q.length - cl.length;
+    var inside = l === 'guard' && i === 0 ? '' : l !== 'guard' ? q.reduce(function(a, p){ if (a.indexOf(p.GuardID) < 0) a.push(p.GuardID); return a; }, []).length : 0;
+    return '<button class="fold' + (q.length ? '' : ' none') + '" style="--c:' + c[0] + ';--t:' + c[1] + '" data-fx="' + fxAttr(k, next) + '"><div class="hd"><span class="ic' + (l === 'guard' ? ' rd' : '') + '">' + ic + '</span><div><div class="nm">' + esc(nm) + '</div><div class="sb">' + sb + '</div></div></div>' +
+      (q.length ? '<div class="st"><span><b>' + q.length + '</b>patrol' + (q.length === 1 ? '' : 's') + '</span><span><b>' + (cl.length ? pct(done.length, cl.length) + '%' : '–') + '</b>completed</span><span><b>' + (cl.length ? Math.round(avg(cl.map(function(p){ return num(p.Score); }))) : '–') + '</b>avg score</span></div><div class="chips">' +
+        (k === 'chk' && inside ? '<span class="pill p-mut">' + plural(inside, 'guard') + '</span>' : '') + (open ? '<span class="pill p-mut">' + open + ' in progress</span>' : '') +
+        (bad ? '<span class="pill p-bad">! ' + plural(bad, 'checklist problem') + '</span>' : '<span class="pill p-ok">✓ No checklist problems</span>') + (chk ? '<span class="pill p-warn">! ' + chk + ' to check</span>' : '') + '</div>'
+      : '<div class="st" style="margin-bottom:0">No patrols ' + (l === 'day' ? 'on this day' : 'in this period') + '</div>') + '</button>';
+  }).join('') + '</div>' : '<div class="panel empty">No patrols in this period. Use the arrows above to see another week.</div>');
+}
+
+function resPill(s){
+  var r = String(s.Result), t = { OK:'OK', OK_TOO_FAST:'Too fast', OK_GPS_FLAG:'Far from site', OK_OUT_OF_ORDER:'Out of order', REJECTED_DUPLICATE:'Refused, scanned twice', REJECTED_OUT_OF_ORDER:'Refused, wrong order', REJECTED_WRONG_ROUTE:'Refused, other route' }[r] || r.replace(/_/g, ' ').toLowerCase();
+  return { t:t, c:r === 'OK' ? '#12805C' : r.indexOf('OK') === 0 ? '#B26A00' : '#C62828' };
+}
+function logsHtml(k, ps){
+  if (!ps.length) return '<div class="panel empty">No patrols in this folder</div>';
+  return ps.slice().sort(function(a, b){ return a.StartTime < b.StartTime ? 1 : -1; }).map(function(p, n){
+    if (FXO[p.PatrolID] == null && !n) FXO[p.PatrolID] = true;
+    var on = !!FXO[p.PatrolID], bad = !closed(p) ? '#6B6957' : p.Status !== 'Completed' || num(p.ChecklistIssues) ? '#C62828' : reviewOf(p).length ? '#B26A00' : '#12805C';
+    return '<div class="log" style="--c:' + bad + '" data-log="' + esc(p.PatrolID) + '"><button class="hh" data-tog="' + esc(p.PatrolID) + '" aria-expanded="' + on + '"><b>Round ' + roundOf(p) + '</b><span class="t">' + tm(p.StartTime) + ' to ' + (closed(p) ? tm(p.SubmittedTime && String(p.SubmittedTime).length > 10 ? p.SubmittedTime : p.LastScanTime) : 'now') + '</span>' +
+      '<span>' + num(p.PointsScanned) + ' of ' + num(p.PointsTotal) + ' points' + (p.DurationMin === '' ? '' : ' · ' + num(p.DurationMin) + ' min') + '</span>' + statusPill(p.Status) + (p.Score === '' ? '' : '<span>Score ' + scorePill(p.Score) + '</span>') + '<span class="ar">' + (on ? 'CLOSE ▲' : 'OPEN ▼') + '</span></button><div class="bd' + (on ? '' : ' hidden') + '">' + (on ? logBody(k, p) : '') + '</div></div>';
+  }).join('');
+}
+function logScans(p){ return D.scans.filter(function(s){ return s.PatrolID === p.PatrolID; }).sort(function(a, b){ return a.Timestamp < b.Timestamp ? -1 : a.Timestamp > b.Timestamp ? 1 : num(a.Seq) - num(b.Seq); }); }
+function logPts(p){ return D.checkpoints.filter(function(c){ return c.RouteID === p.RouteID && String(c.Active).toUpperCase() !== 'FALSE'; }).sort(function(a, b){ return a.Seq - b.Seq; }); }
+function logBody(k, p){
+  var sc = logScans(p), hit = String(p.ScannedSeqs).split(',').map(Number), why = reviewOf(p), du = dutyOf(p), other = k === 'chk' ? ['grd', { guard:p.GuardID, site:p.SiteID, day:dayOf(p) }, 'All patrols by ' + p.GuardName] : ['chk', { site:p.SiteID, day:dayOf(p) }, 'Everyone at ' + p.SiteName + ' that day'];
+  var h = '<div class="chips" style="margin-top:12px;align-items:center">' + (why.length ? '<span class="pill p-warn">! Check: ' + esc(why.join(', ')) + '</span>' : closed(p) ? '<span class="pill p-ok">✓ Nothing to check</span>' : '') + (p.EndReason ? '<span class="pill p-bad">' + esc(p.EndReason) + '</span>' : '') +
+    (num(p.OfflineScans) ? '<span class="pill p-mut">' + num(p.OfflineScans) + ' scans without signal</span>' : '') + (du ? '<a href="' + esc(du.PhotoLink) + '" target="_blank" rel="noopener">Duty photo</a>' : '<span class="sb">No duty photo</span>') + '<span>' + fxLink(other[0], other[1], other[2]) + '</span></div>';
+  h += '<div class="duo"><div><h4>Route map</h4><div data-map="1"></div></div><div><h4>Scans in time order</h4><ol class="steps">' + sc.map(function(s){
+    var r = resPill(s); return '<li><i style="background:' + r.c + '">' + esc(s.Seq) + '</i><span>' + esc(s.CheckpointName) + '</span><span class="r"><b>' + dt(s.Timestamp).toLocaleTimeString([], { hour:'2-digit', minute:'2-digit', second:'2-digit' }) + '</b><span style="color:' + r.c + ';font-weight:700">' + esc(r.t) + '</span></span></li>';
+  }).join('') + logPts(p).filter(function(c){ return hit.indexOf(num(c.Seq)) < 0; }).map(function(c){ return '<li><i style="background:#fff;color:#C62828;border:2px dashed #C62828">' + esc(c.Seq) + '</i><span>' + esc(c.Name) + '</span><span class="r" style="color:#C62828;font-weight:700">' + (closed(p) ? 'Missed' : 'Not yet') + '</span></li>'; }).join('') + '</ol></div></div>';
+  var by = {}, names = []; D.responses.forEach(function(r){ if (r.PatrolID !== p.PatrolID) return; if (!by[r.Section]) { by[r.Section] = []; names.push(r.Section); } by[r.Section].push(r); });
+  return h + '<h4>Checklist answers</h4>' + (names.length ? '<div class="secs">' + names.map(function(n){
+    var f = by[n].filter(function(r){ return r.Flagged === 'YES'; }).length;
+    return '<div class="sec"><div class="h"><span>' + esc(n) + '</span><span class="pill ' + (f ? 'p-bad">! ' + plural(f, 'problem') : 'p-ok">✓ OK') + '</span></div>' + by[n].map(function(r){
+      return '<div class="q' + (r.Flagged === 'YES' ? ' f' : '') + '"><span>' + esc(r.Question) + (r.Comment ? '<em>' + esc(r.Comment) + '</em>' : '') + '</span><b>' + (r.PhotoLink ? '<a href="' + esc(r.PhotoLink) + '" target="_blank" rel="noopener">Photo</a>' : r.Answer === '' || r.Answer == null ? '–' : esc(r.Answer)) + '</b></div>';
+    }).join('') + '</div>';
+  }).join('') + '</div>' : '<div class="empty">No checklist submitted</div>');
+}
+function drawLogs(k){
+  [].forEach.call($(k === 'chk' ? 'fxChk' : 'fxGrd').querySelectorAll('.log'), function(el){
+    var box = el.querySelector('[data-map]'), p = D.patrols.filter(function(x){ return x.PatrolID === el.getAttribute('data-log'); })[0];
+    if (box && p && !box.innerHTML) drawMap(logScans(p), logPts(p), box, FXM[k]);
+  });
+}
+document.addEventListener('click', function(e){
+  var b = e.target.closest('[data-fx],[data-wk],[data-tog]'); if (!b) return;
+  if (b.hasAttribute('data-wk')) { // one week back or forward, Friday to Thursday
+    var ws = addDays(weekOf($('fFrom').value), num(b.getAttribute('data-wk'))); $('fFrom').value = ws; $('fTo').value = addDays(ws, 6); if (CUR) CUR.week = ws; load(); return;
+  }
+  if (b.hasAttribute('data-tog')) {
+    var el = b.closest('.log'), id = b.getAttribute('data-tog'), k = b.closest('#fxChk') ? 'chk' : 'grd', on = FXO[id] = !FXO[id], bd = el.querySelector('.bd');
+    if (on && !bd.innerHTML) bd.innerHTML = logBody(k, D.patrols.filter(function(x){ return x.PatrolID === id; })[0]);
+    bd.classList.toggle('hidden', !on); b.setAttribute('aria-expanded', on); b.querySelector('.ar').textContent = on ? 'CLOSE ▲' : 'OPEN ▼'; if (on) drawLogs(k); return;
+  }
+  var t = JSON.parse(b.getAttribute('data-fx')); FX[t.k] = t.p; $('modal').classList.remove('show');
+  if ((t.p.site && $('fSite').value && $('fSite').value !== t.p.site) || (t.p.guard && $('fGuard').value && $('fGuard').value !== t.p.guard)) { $('fSite').value = ''; $('fGuard').value = ''; CUR = null; render(); }
+  go(t.k === 'chk' ? 'vChk' : 'vGuards'); window.scrollTo(0, 0);
+});
+
+/* ---------- patrol detail: route actually taken */
+function openPatrol(pid){
+  var p = F.byId[pid] || D.patrols.filter(function(x){ return x.PatrolID === pid; })[0];
+  if (!p) return;
+  var pts = D.checkpoints.filter(function(c){ return c.RouteID === p.RouteID && String(c.Active).toUpperCase() !== 'FALSE'; }).sort(function(a,b){ return a.Seq - b.Seq; });
+  var sc = D.scans.filter(function(s){ return s.PatrolID === pid; }).sort(function(a,b){ return a.Timestamp < b.Timestamp ? -1 : 1; });
+  var resp = D.responses.filter(function(r){ return r.PatrolID === pid; });
+  var h = '<div style="display:flex;justify-content:space-between;align-items:start;gap:10px"><div><h2 style="margin:0">' + esc(p.SiteName) + ' – ' + esc(p.RouteName) + '</h2>' +
+    '<div class="sub" style="color:#6B6957">' + fxLink('grd', { guard:p.GuardID, site:p.SiteID, day:dayOf(p) }, p.GuardName) + ' (' + esc(p.GuardID) + ') · ' + dtm(p.StartTime) + ' · ' + esc(p.PatrolID) + '</div></div><button class="b light" id="mClose">Close</button></div>';
+  h += '<div class="kpis" style="margin-top:12px">' +
+    '<div class="kpi"><div class="l">Status</div><div style="margin-top:6px">' + statusPill(p.Status) + '</div><div class="s">' + esc(p.EndReason) + '</div></div>' +
+    '<div class="kpi"><div class="l">Points</div><div class="v">' + num(p.PointsScanned) + '/' + num(p.PointsTotal) + '</div></div>' +
+    '<div class="kpi"><div class="l">Duration</div><div class="v">' + (p.DurationMin === '' ? '–' : num(p.DurationMin)) + '</div><div class="s">min · expected ' + esc(p.ExpectedMin) + '</div></div>' +
+    '<div class="kpi"><div class="l">Score</div><div class="v">' + (p.Score === '' ? '–' : num(p.Score)) + '</div><div class="s">out of 100</div></div></div>';
+  h += '<h3 style="margin-top:18px">Route map</h3><div id="mapBox"></div>';
+  h += '<h3 style="margin-top:18px">Route taken – every scan in time order</h3><ul class="tl">';
+  sc.forEach(function(s){
+    var ok = String(s.Result).indexOf('OK') === 0;
+    var lbl = String(s.Result).replace(/_/g,' ').toLowerCase();
+    h += '<li class="' + (ok ? '' : 'rej') + '"><span class="n">' + esc(s.Seq) + '</span><div><b>' + esc(s.CheckpointName) + '</b><div style="font-size:12px;color:#6B6957">' +
+      (s.GapSec !== '' && num(s.Seq) !== 1 ? r1(num(s.GapSec)/60) + ' min after previous · ' : '') + (s.DistanceM !== '' ? s.DistanceM + ' m from point · ' : '') + esc(s.Note) + '</div></div>' +
+      '<div style="text-align:right">' + tm(s.Timestamp) + '<br><span class="pill ' + (ok ? (lbl === 'ok' ? 'p-ok' : 'p-warn') : 'p-bad') + '">' + (ok ? (lbl === 'ok' ? '✓ ok' : '! ' + esc(lbl)) : '✕ ' + esc(lbl)) + '</span></div></li>';
+  });
+  var done = String(p.ScannedSeqs).split(',').map(Number);
+  pts.filter(function(c){ return done.indexOf(num(c.Seq)) < 0; }).forEach(function(c){
+    h += '<li class="miss"><span class="n">' + esc(c.Seq) + '</span><div><b>' + esc(c.Name) + '</b><div style="font-size:12px;color:#6B6957">' + esc(c.Zone) + '</div></div><div><span class="pill p-bad">✕ not scanned</span></div></li>';
+  });
+  h += '</ul>';
+  if (resp.length) {
+    h += '<h3>Checklist</h3><table><tr><th>Question</th><th>Answer</th><th>Remark</th></tr>' + resp.map(function(r){
+      return '<tr><td>' + esc(r.Question) + '</td><td>' + (r.Flagged === 'YES' ? '<span class="pill p-bad">! ' + esc(r.Answer) + '</span>' : esc(r.Answer)) + '</td><td>' + esc(r.Comment) +
+        (r.PhotoLink ? ' <a href="' + esc(r.PhotoLink) + '">photo</a>' : '') + '</td></tr>';
+    }).join('') + '</table>';
+  } else h += '<p class="empty">No checklist submitted.</p>';
+  $('mbox').innerHTML = h; $('modal').classList.add('show');
+  drawMap(sc, pts);
+}
+
+/* ---------- route map: the phone's GPS position at each scan, joined in time order */
+var LFLT = null, MAP = null;
+function loadLeaflet(){
+  if (window.L) return Promise.resolve();
+  function get(js, css){
+    return new Promise(function(res, rej){
+      var c = document.createElement('link'); c.rel = 'stylesheet'; c.href = css; document.head.appendChild(c);
+      var s = document.createElement('script'); s.src = js; s.onload = res; s.onerror = rej; document.head.appendChild(s);
+    });
+  }
+  if (!LFLT) {
+    LFLT = get('https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css')
+      .catch(function(){ return get('https://unpkg.com/leaflet@1.9.4/dist/leaflet.js', 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'); });
+    LFLT.catch(function(){ LFLT = null; });
+  }
+  return LFLT;
+}
+function metres(a, b){
+  var r = Math.PI / 180, x = (b.lng - a.lng) * r * Math.cos((a.lat + b.lat) / 2 * r), y = (b.lat - a.lat) * r;
+  return 6371000 * Math.sqrt(x * x + y * y);
+}
+function gpsInfo(sc){
+  var g = sc.filter(function(s){ return num(s.Latitude) && num(s.Longitude); }).map(function(s){
+    var r = String(s.Result);
+    return { lat:num(s.Latitude), lng:num(s.Longitude), acc:num(s.AccuracyM), seq:s.Seq, name:s.CheckpointName, at:s.Timestamp, ok:r.indexOf('OK') === 0,
+      col:r.indexOf('OK') !== 0 ? '#C62828' : r === 'OK' ? '#12805C' : '#B26A00', res:r.replace(/_/g,' ').toLowerCase() };
+  });
+  var ok = g.filter(function(s){ return s.ok; }), notes = [];
+  var noGps = sc.filter(function(s){ return String(s.Result).indexOf('OK') === 0 && !(num(s.Latitude) && num(s.Longitude)); }).map(function(s){ return s.Seq; });
+  if (noGps.length) notes.push('No location for checkpoint ' + noGps.join(', ') + '.');
+  // same exact position twice = the phone re-used its last known position
+  var frozen = ok.filter(function(s, i){ return i && s.lat === ok[i-1].lat && s.lng === ok[i-1].lng; }).map(function(s){ return s.seq; });
+  if (frozen.length) notes.push('The phone’s position did not update at checkpoint ' + frozen.join(', ') + ', so the place shown there is not reliable.');
+  var spread = 0, len = 0; ok.forEach(function(s, i){ if (i) len += metres(ok[i-1], s); ok.forEach(function(t){ spread = Math.max(spread, metres(s, t)); }); });
+  var acc = ok.map(function(s){ return s.acc; }).sort(function(x, y){ return x - y; })[Math.floor(ok.length / 2)] || 0;
+  if (!frozen.length && ok.length > 1 && spread < acc * 3) notes.push('All scans are within ' + Math.round(spread) + ' m and GPS here is only good to about ' + Math.round(acc) + ' m, so the exact path cannot be trusted.');
+  return { g:g, ok:ok, notes:notes };
+}
+function drawMap(sc, pts, box, reg){
+  if (!reg && MAP) { try { MAP.remove(); } catch(e){} MAP = null; }
+  var info = gpsInfo(sc), g = info.g, ok = info.ok, notes = info.notes;
+  box = box || $('mapBox');
+  if (!g.length) { box.innerHTML = '<div class="empty">No map: the phone gave no location for this patrol. The guard must allow location for the guard page.</div>'; return; }
+  var way = ok.filter(function(s, i){ return !i || s.lat !== ok[i-1].lat || s.lng !== ok[i-1].lng; }).map(function(s){ return s.lat + ',' + s.lng; });
+  box.innerHTML = notes.map(function(n){ return '<div class="mapnote">' + esc(n) + '</div>'; }).join('') + '<div class="rmap"' + (reg ? '' : ' id="map"') + '></div>' +
+    '<div class="legend" style="margin-top:8px;flex-wrap:wrap"><span><i style="background:#12805C"></i>Scan OK</span><span><i style="background:#B26A00"></i>Accepted with a flag</span><span><i style="background:#C62828"></i>Refused</span>' +
+    '<span>Shaded circle = GPS accuracy</span><span>Lines join the scans in time order, not every step walked</span>' +
+    (way.length ? '<a href="https://www.google.com/maps/' + (way.length > 1 ? 'dir/' + way.join('/') : 'search/?api=1&query=' + way[0]) + '" target="_blank" rel="noopener">Open in Google Maps</a>' : '') + '</div>';
+  var holder = box.querySelector('.rmap');
+  loadLeaflet().then(function(){
+    if (!document.body.contains(holder)) return; // another patrol was opened meanwhile
+    var M = L.map(holder, { maxZoom:21, scrollWheelZoom:false }); if (reg) reg.push(M); else MAP = M;
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom:21, maxNativeZoom:19, referrerPolicy:'strict-origin-when-cross-origin', attribution:'© OpenStreetMap contributors' }).addTo(M);
+    var all = [];
+    pts.forEach(function(c){
+      if (!num(c.Latitude) || !num(c.Longitude)) return;
+      var at = [num(c.Latitude), num(c.Longitude)]; all.push(at);
+      L.marker(at, { icon:L.divIcon({ className:'', iconSize:[0,0], html:'<div class="mk plan">' + esc(c.Seq) + '</div>' }), zIndexOffset:-500 }).bindPopup('Planned place of checkpoint ' + esc(c.Seq) + ': <b>' + esc(c.Name) + '</b>').addTo(M);
+    });
+    g.forEach(function(s){ all.push([s.lat, s.lng]); if (s.acc) L.circle([s.lat, s.lng], { radius:s.acc, stroke:false, fillColor:s.col, fillOpacity:.08, interactive:false }).addTo(M); });
+    L.polyline(ok.map(function(s){ return [s.lat, s.lng]; }), { color:'#2445C2', weight:4, opacity:.8, dashArray:'8 7' }).addTo(M);
+    ok.forEach(function(s, i){
+      if (!i) return; var p = ok[i-1], u = L.CRS.EPSG3857.project(L.latLng(p.lat, p.lng)), v = L.CRS.EPSG3857.project(L.latLng(s.lat, s.lng));
+      if (metres(p, s) < 1) return;
+      var deg = Math.atan2(-(v.y - u.y), v.x - u.x) * 180 / Math.PI;
+      L.marker([(p.lat + s.lat) / 2, (p.lng + s.lng) / 2], { interactive:false, icon:L.divIcon({ className:'', iconSize:[16,16], html:'<div class="arr" style="transform:rotate(' + deg + 'deg)">➤</div>' }) }).addTo(M);
+    });
+    // scans at the very same position share one marker
+    var at = {}; g.forEach(function(s){ var k = s.lat + ',' + s.lng; (at[k] = at[k] || []).push(s); });
+    Object.keys(at).forEach(function(k){
+      var l = at[k], bad = l.filter(function(s){ return !s.ok; })[0] || l.filter(function(s){ return s.col !== '#12805C'; })[0] || l[0];
+      L.marker([l[0].lat, l[0].lng], { icon:L.divIcon({ className:'', iconSize:[0,0], html:'<div class="mk" style="background:' + bad.col + '">' + l.map(function(s){ return esc(s.seq); }).join(' · ') + '</div>' }), zIndexOffset:l[0].ok ? 100 : 0 })
+        .bindPopup(l.map(function(s){ return '<b>' + esc(s.seq) + '. ' + esc(s.name) + '</b><br>' + tm(s.at) + ' · ' + esc(s.res) + (s.acc ? ' · GPS ±' + Math.round(s.acc) + ' m' : ''); }).join('<br>')).addTo(M);
+    });
+    M.fitBounds(L.latLngBounds(all).pad(0.25), { maxZoom:20 });
+  }).catch(function(){ if (document.body.contains(holder)) holder.innerHTML = '<div class="empty">The map could not load. Check the internet connection, or use “Open in Google Maps”.</div>'; });
+}
+
+/* ---------- locations, then weeks (Friday to Thursday) */
+var W = null, LOC = '', CUR = null;
+function pd(s){ var a = String(s).slice(0,10).split('-'); return new Date(+a[0], a[1] - 1, +a[2]); }
+function addDays(s, n){ var d = pd(s); d.setDate(d.getDate() + n); return ymd(d); }
+function weekOf(s){ return addDays(s, -((pd(s).getDay() + 2) % 7)); }
+function gb(s, o){ return pd(s).toLocaleDateString('en-GB', o); }
+function md(s){ return pd(s).toLocaleDateString('en-US', { month:'short', day:'2-digit' }); }
+function weekName(ws){ return md(ws) + ' to ' + md(addDays(ws, 6)); }
+function siteOf(id){ return ((W && W.sites) || (D && D.sites) || []).filter(function(s){ return s.SiteID === id; })[0] || { SiteID:id, SiteName:id }; }
+function go(v){ document.querySelector('#nav button[data-v="' + v + '"]').click(); }
+
+function loadWeeks(){
+  return api('apiAdminWeeks', PIN).then(function(w){
+    W = w; fillSelect('fSite', w.sites.map(function(s){ return [s.SiteID, s.SiteName]; }), 'All sites'); renderLoc();
+  }).catch(function(e){ $('locBox').innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; });
+}
+function renderLoc(){
+  if (!W) return;
+  var now = weekOf(ymd(new Date())), of = function(id){ return W.weeks.filter(function(x){ return x.site === id; }).sort(function(a,b){ return a.week < b.week ? 1 : -1; }); };
+  if (!LOC) {
+    $('locBox').innerHTML = '<div class="kpis locs">' + W.sites.map(function(s){
+      var l = of(s.SiteID), t = l.filter(function(x){ return x.week === now; })[0], last = l[0] && l[0].last;
+      return '<button class="kpi loc" data-loc="' + esc(s.SiteID) + '"><div class="l">' + esc(s.SiteID) + (s.City ? ' · ' + esc(s.City) : '') + '</div><div class="nm">' + esc(s.SiteName) + '</div>' +
+        '<div class="row"><span><b>' + (t ? t.n : 0) + '</b>patrols this week</span><span><b>' + (t && t.closed ? pct(t.done, t.closed) + '%' : '–') + '</b>completed</span><span><b>' + (t && t.closed ? Math.round(t.score / t.closed) : '–') + '</b>avg score</span></div>' +
+        '<div class="s">' + (last ? 'Last patrol ' + dtm(last) : 'No patrols yet') + ' · ' + l.length + (l.length === 1 ? ' week' : ' weeks') + ' of records</div></button>';
+    }).join('') + '</div>' + (W.sites.length ? '' : '<div class="empty">No locations yet. Add them in the Sites tab of the sheet.</div>');
+    return;
+  }
+  var s = siteOf(LOC), l = of(LOC);
+  $('locBox').innerHTML = '<div class="panel" style="margin-top:0"><div class="crumb"><button class="lnk" data-back="1">All locations</button> › <b>' + esc(s.SiteName) + '</b> (' + esc(LOC) + ')</div>' +
+    '<div class="sub">One row per week, Friday to Thursday. Open a week to see its patrols, or download it.</div>' +
+    (l.length ? '<table><tr><th>Week</th><th class="n">Patrols</th><th class="n">Completed</th><th class="n">Avg score</th><th class="n">Missed points</th><th class="n">Too fast</th><th class="n">Refused</th><th class="n">Issues</th><th>Last patrol</th><th></th></tr>' + l.map(function(x){
+      return '<tr><td><button class="lnk" data-open="' + x.week + '"><b>' + weekName(x.week) + '</b></button> ' + pd(x.week).getFullYear() + (x.week === now ? ' <span class="pill p-mut">this week</span>' : '') + '</td><td class="n">' + x.n + '</td><td class="n">' + (x.closed ? pct(x.done, x.closed) + '%' : '–') +
+        '</td><td class="n">' + (x.closed ? scorePill(Math.round(x.score / x.closed)) : '–') + '</td><td class="n">' + x.missed + '</td><td class="n">' + x.fast + '</td><td class="n">' + x.refused + '</td><td class="n">' + x.issues + '</td><td>' + dtm(x.last) +
+        '</td><td style="white-space:nowrap"><button class="b sm" data-rep="' + x.week + '">REPORT</button> <button class="b light sm" data-xls="' + x.week + '">EXCEL</button></td></tr>';
+    }).join('') + '</table>' : '<div class="empty">No patrols recorded at this location yet</div>') + '</div>';
+}
+function openWeek(site, ws){
+  $('fSite').value = site; $('fGuard').value = ''; $('fFrom').value = ws; $('fTo').value = addDays(ws, 6);
+  CUR = { site:site, week:ws }; go('vOver'); load();
+}
+function renderCrumb(){
+  $('crumb').classList.toggle('hidden', !CUR);
+  if (CUR) $('crumb').innerHTML = '<div class="crumb"><button class="lnk" data-back="1">All locations</button> › <button class="lnk" data-loc="' + esc(CUR.site) + '">' + esc(siteOf(CUR.site).SiteName) + '</button> › <b>' + weekName(CUR.week) + '</b></div>' +
+    '<button class="b sm" data-rep="' + CUR.week + '">DOWNLOAD REPORT</button> <button class="b light sm" data-xls="' + CUR.week + '">DOWNLOAD EXCEL</button> <button class="b light sm" data-fx="' + fxAttr('chk', { site:CUR.site }) + '">OPEN FOLDERS</button>';
+}
+document.addEventListener('click', function(e){
+  var b = e.target.closest('[data-back],[data-loc],[data-open],[data-rep],[data-xls]'); if (!b) return;
+  var a = function(n){ return b.getAttribute('data-' + n); }, site = CUR && b.closest('#crumb') ? CUR.site : LOC;
+  if (a('back')) { LOC = ''; renderLoc(); go('vLoc'); }
+  else if (a('loc')) { LOC = a('loc'); renderLoc(); go('vLoc'); }
+  else if (a('open')) openWeek(LOC, a('open'));
+  else {
+    var ws = a('rep') || a('xls'), rep = !!a('rep'), txt = b.textContent; b.disabled = true; b.textContent = 'PREPARING…';
+    api('apiAdminData', PIN, ws, addDays(ws, 6)).then(function(d){ return rep ? buildReport(d, site, ws).then(function(h){ return new Blob([h], { type:'text/html' }); }) : buildExcel(d, site); })
+      .then(function(blob){ saveFile(blob, fileName(site, ws, rep ? 'Report.html' : 'Data.xlsx')); })
+      .catch(function(x){ alert('Could not make the file: ' + (x && x.message || x)); })
+      .then(function(){ b.disabled = false; b.textContent = txt; });
+  }
+});
+/* The name carries location and week: the "File patrol reports" shortcut on the PC reads it to choose the folder. */
+function fileName(site, ws, end){
+  var nm = (site + ' - ' + siteOf(site).SiteName).replace(/[^A-Za-z0-9 ()\-]/g, ' ').replace(/ +/g, ' ').trim().slice(0, 70).trim();
+  return 'SLP-Patrol_' + nm + '_' + ws.slice(0,7) + ' Week ' + weekName(ws) + '_' + end;
+}
+function saveFile(blob, name){
+  var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); }, 60000);
+}
+function ofSite(d, site){
+  var f = function(l){ return (l || []).filter(function(x){ return x.SiteID === site; }); }, by = function(k){ return function(a,b){ return a[k] < b[k] ? -1 : a[k] > b[k] ? 1 : 0; }; };
+  return { site:f(d.sites)[0] || siteOf(site), routes:f(d.routes), cps:f(d.checkpoints).filter(function(c){ return String(c.Active).toUpperCase() !== 'FALSE'; }).sort(by('Seq')),
+    patrols:f(d.patrols).sort(by('StartTime')), scans:f(d.scans).sort(by('Timestamp')), resp:f(d.responses), duty:f(d.duty).sort(by('Timestamp')) };
+}
+
+/* ---------- Excel copy of one week */
+function loadXlsx(){
+  if (window.XLSX) return Promise.resolve();
+  return new Promise(function(res, rej){ var s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = res; s.onerror = function(){ rej(new Error('no internet connection')); }; document.head.appendChild(s); });
+}
+function buildExcel(d, site){
+  var x = ofSite(d, site);
+  return loadXlsx().then(function(){
+    var wb = XLSX.utils.book_new();
+    [['Patrols', x.patrols, ['PatrolID','Date','SiteID','SiteName','RouteName','GuardID','GuardName','StartTime','ScansDoneTime','SubmittedTime','Status','PointsTotal','PointsScanned','OutOfOrder','RejectedScans','TooFast','GPSFlags','OfflineScans','DurationMin','ExpectedMin','ChecklistIssues','Score','EndReason']],
+     ['Scans', x.scans, ['PatrolID','Timestamp','GuardID','Seq','CheckpointName','ExpectedSeq','Result','GapSec','Latitude','Longitude','AccuracyM','DistanceM','Note']],
+     ['Checklist', x.resp, ['PatrolID','Timestamp','GuardID','Section','Question','Answer','Flagged','Comment','PhotoLink']],
+     ['Duty', x.duty, ['DutyID','Timestamp','GuardID','GuardName','ValidUntil','PhotoLink','PhotoAgeSec','Latitude','Longitude','AccuracyM','DistanceM','Note']]
+    ].forEach(function(t){
+      var rows = [t[2]].concat(t[1].map(function(r){ return t[2].map(function(c){
+        var v = r[c]; if (v == null) return '';
+        if (c === 'Date') return dayOf(r);
+        if (typeof v === 'string' && /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(v)) { var q = new Date(v); return ymd(q) + ' ' + q.toTimeString().slice(0,8); }
+        return v;
+      }); }));
+      var ws = XLSX.utils.aoa_to_sheet(rows); ws['!cols'] = t[2].map(function(c, i){ return { wch:Math.min(45, Math.max.apply(null, rows.map(function(r){ return String(r[i]).length; })) + 2) }; });
+      XLSX.utils.book_append_sheet(wb, ws, t[0]);
+    });
+    return new Blob([XLSX.write(wb, { type:'array', bookType:'xlsx' })], { type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  });
+}
+
+/* ---------- black-and-white map as a picture inside the report (needs no internet afterwards) */
+var TILES = {}, TILE_FAIL = 0;
+function tileOnce(k){
+  return new Promise(function(res){
+    var im = new Image(), t = setTimeout(function(){ im.onload = im.onerror = null; im.src = ''; res(null); }, 10000);
+    im.crossOrigin = 'anonymous'; im.referrerPolicy = 'strict-origin-when-cross-origin';
+    im.onload = function(){ clearTimeout(t); res(im); }; im.onerror = function(){ clearTimeout(t); res(null); };
+    im.src = 'https://tile.openstreetmap.org/' + k + '.png';
+  });
+}
+/* a failed piece is asked for once more and is not remembered; after 12 failures in a row the map server is taken as unreachable for this report */
+function tile(z, x, y){
+  var k = z + '/' + x + '/' + y; if (TILES[k]) return TILES[k];
+  if (TILE_FAIL >= 12) return Promise.resolve(null);
+  return TILES[k] = tileOnce(k).then(function(im){ return im || new Promise(function(r){ setTimeout(r, 700); }).then(function(){ return tileOnce(k); }); })
+    .then(function(im){ if (im) TILE_FAIL = 0; else { TILE_FAIL++; delete TILES[k]; } return im; });
+}
+function bwMap(sc){
+  var i = gpsInfo(sc), g = i.g; if (!g.length) return Promise.resolve('');
+  var WD = 640, HT = 285;
+  function px(s, z){ var n = 256 * Math.pow(2, z), r = s.lat * Math.PI / 180; return { x:(s.lng + 180) / 360 * n, y:(1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n }; }
+  var u = g.map(function(s){ return px(s, 0); }), xs = u.map(function(p){ return p.x; }), ys = u.map(function(p){ return p.y; });
+  var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
+  var z = Math.min(20, Math.log(Math.min((WD - 130) / (x1 - x0 || 1e-12), (HT - 110) / (y1 - y0 || 1e-12))) / Math.LN2), k = Math.pow(2, z);
+  var ox = (x0 + x1) / 2 * k - WD / 2, oy = (y0 + y1) / 2 * k - HT / 2;
+  var tz = Math.max(0, Math.min(19, Math.round(z))), ts = 256 * Math.pow(2, z - tz), jobs = [];
+  for (var tx = Math.floor(ox / ts); tx * ts < ox + WD; tx++) for (var ty = Math.floor(oy / ts); ty * ts < oy + HT; ty++) (function(a, b){ jobs.push(tile(tz, a, b).then(function(im){ return { im:im, x:a * ts - ox, y:b * ts - oy }; })); })(tx, ty);
+  return Promise.all(jobs).then(function(l){
+    var bg = '', got = l.filter(function(t){ return t.im; });
+    if (got.length) {
+      var c = document.createElement('canvas'), q = 1.5; c.width = WD * q; c.height = HT * q; var x = c.getContext('2d');
+      x.fillStyle = '#eee'; x.fillRect(0, 0, c.width, c.height);
+      got.forEach(function(t){ x.drawImage(t.im, t.x * q, t.y * q, ts * q + .6, ts * q + .6); });
+      var im = x.getImageData(0, 0, c.width, c.height), a = im.data;
+      for (var j = 0; j < a.length; j += 4) { var v = .3 * a[j] + .59 * a[j+1] + .11 * a[j+2]; v = Math.max(0, Math.min(255, 235 + (v - 225) * 1.5)); a[j] = a[j+1] = a[j+2] = v; }
+      x.putImageData(im, 0, 0); bg = '<image href="' + c.toDataURL('image/jpeg', .8) + '" width="' + WD + '" height="' + HT + '"/>';
+    } else {
+      bg = '<rect width="' + WD + '" height="' + HT + '" fill="#f4f4f4"/>'; for (var n = 40; n < WD; n += 40) bg += '<path d="M' + n + ' 0V' + HT + (n < HT ? 'M0 ' + n + 'H' + WD : '') + '" stroke="#ddd"/>';
+    }
+    var P = function(s){ var p = px(s, z); return { x:p.x - ox, y:p.y - oy }; };
+    var way = i.ok.map(P), s = bg + '<polyline points="' + way.map(function(p){ return p.x.toFixed(1) + ',' + p.y.toFixed(1); }).join(' ') + '" fill="none" stroke="#fff" stroke-width="6"/><polyline points="' + way.map(function(p){ return p.x.toFixed(1) + ',' + p.y.toFixed(1); }).join(' ') + '" fill="none" stroke="#000" stroke-width="2.5" stroke-dasharray="7 5"/>';
+    way.forEach(function(p, n){ if (!n) return; var o = way[n-1], d = Math.hypot(p.x - o.x, p.y - o.y); if (d < 34) return; s += '<path d="M-6 -5L6 0L-6 5Z" fill="#000" stroke="#fff" transform="translate(' + ((p.x + o.x) / 2).toFixed(1) + ' ' + ((p.y + o.y) / 2).toFixed(1) + ') rotate(' + (Math.atan2(p.y - o.y, p.x - o.x) * 180 / Math.PI).toFixed(0) + ')"/>'; });
+    // one marker per position; markers that would cover each other are moved apart and tied to their true spot
+    var at = {}; g.forEach(function(q){ var key = q.lat + ',' + q.lng; (at[key] = at[key] || []).push(q); });
+    var m = Object.keys(at).map(function(key, n){ var p = P(at[key][0]), l = at[key], t = l.map(function(q){ return q.seq; }).join(' '); return { x:p.x + Math.cos(n), y:p.y + Math.sin(n), tx:p.x, ty:p.y, l:l, t:t, w:Math.max(26, t.length * 8 + 12) }; });
+    for (var it = 0; it < 80; it++) m.forEach(function(a, n){ m.slice(n + 1).forEach(function(b){ var dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || .1, need = (a.w + b.w) / 2 + 3; if (d < need) { var f = (need - d) / 2 / d; a.x -= dx * f; a.y -= dy * f; b.x += dx * f; b.y += dy * f; } }); a.x = Math.max(a.w / 2 + 2, Math.min(WD - a.w / 2 - 2, a.x)); a.y = Math.max(16, Math.min(HT - 34, a.y)); });
+    m.forEach(function(a){ if (Math.hypot(a.x - a.tx, a.y - a.ty) > 6) s += '<path d="M' + a.tx.toFixed(1) + ' ' + a.ty.toFixed(1) + 'L' + a.x.toFixed(1) + ' ' + a.y.toFixed(1) + '" stroke="#000"/><circle cx="' + a.tx.toFixed(1) + '" cy="' + a.ty.toFixed(1) + '" r="3"/>'; });
+    m.forEach(function(a){ var bad = a.l.some(function(q){ return !q.ok; }); s += '<g transform="translate(' + a.x.toFixed(1) + ' ' + a.y.toFixed(1) + ')"><rect x="' + (-a.w / 2) + '" y="-13" width="' + a.w + '" height="26" rx="' + (bad ? 2 : 13) + '" fill="' + (bad ? '#fff' : '#000') + '" stroke="' + (bad ? '#000' : '#fff') + '" stroke-width="2"/><text y="5" text-anchor="middle" font-size="14" font-weight="800" fill="' + (bad ? '#000' : '#fff') + '">' + esc(a.t) + '</text></g>'; });
+    var mpp = 156543.034 * Math.cos(g[0].lat * Math.PI / 180) / k, nice = [2,5,10,20,50,100,200,500,1000,2000,5000,10000,20000].filter(function(v){ return v / mpp <= 110; }).pop() || 2, bw = nice / mpp;
+    s += '<rect x="8" y="' + (HT - 27) + '" width="' + (bw + 60) + '" height="20" fill="#fff"/><path d="M14 ' + (HT - 18) + 'v5h' + bw.toFixed(1) + 'v-5" fill="none" stroke="#000" stroke-width="2"/><text x="' + (bw + 20) + '" y="' + (HT - 12) + '" font-size="11" font-weight="700">' + (nice < 1000 ? nice + ' m' : nice / 1000 + ' km') + '</text>' +
+      '<g transform="translate(' + (WD - 20) + ' 22)"><circle r="14" fill="#fff" stroke="#000"/><path d="M0 -10L4 1H-4Z"/><text y="11" text-anchor="middle" font-size="10" font-weight="800">N</text></g>' +
+      '<rect x="' + (WD - 172) + '" y="' + (HT - 15) + '" width="172" height="15" fill="#fff"/><text x="' + (WD - 5) + '" y="' + (HT - 4) + '" text-anchor="end" font-size="9.5">' + (got.length ? '© OpenStreetMap contributors' : 'Street background not available') + '</text>';
+    return '<svg class="map" viewBox="0 0 ' + WD + ' ' + HT + '" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Route map">' + s + '</svg>';
+  });
+}
+
+/* ---------- weekly report of one location: a single file that opens anywhere and prints on A4 */
+function reviewOf(p){
+  var r = [], tot = num(p.PointsTotal), dur = num(p.DurationMin), ex = num(p.ExpectedMin);
+  if (!closed(p)) return r;
+  if (p.Status !== 'Completed') r.push(String(p.Status).toLowerCase());
+  if (tot > num(p.PointsScanned)) r.push((tot - num(p.PointsScanned)) + ' missed');
+  if (ex && p.DurationMin !== '' && dur < ex / 2) r.push('much shorter than expected');
+  if (num(p.TooFast) * 2 >= tot && num(p.TooFast)) r.push(p.TooFast + ' scans too fast');
+  if (num(p.GPSFlags)) r.push(p.GPSFlags + ' far from site');
+  if (num(p.ChecklistIssues)) r.push(p.ChecklistIssues + ' checklist issue' + (num(p.ChecklistIssues) > 1 ? 's' : ''));
+  return r;
+}
+function buildReport(d, site, ws){
+  TILE_FAIL = 0;
+  var x = ofSite(d, site), ps = x.patrols, cl = ps.filter(closed), done = ps.filter(function(p){ return p.Status === 'Completed'; });
+  var we = addDays(ws, 6), today = ymd(new Date()), last = today < we ? today : we, days = [0,1,2,3,4,5,6].map(function(i){ return addDays(ws, i); });
+  var sum = function(l, k){ return l.reduce(function(a, p){ return a + num(p[k]); }, 0); }, good = x.scans.filter(function(s){ return String(s.Result).indexOf('OK') === 0; });
+  var missed = cl.reduce(function(a, p){ return a + Math.max(0, num(p.PointsTotal) - num(p.PointsScanned)); }, 0), refused = x.scans.length - good.length;
+  var fast = sum(ps, 'TooFast'), dur = done.filter(function(p){ return num(p.DurationMin); }).map(function(p){ return num(p.DurationMin); }), exp = done.filter(function(p){ return num(p.ExpectedMin); }).map(function(p){ return num(p.ExpectedMin); });
+  var flags = x.resp.filter(function(r){ return r.Flagged === 'YES'; }), rev = ps.filter(function(p){ return reviewOf(p).length; }), byId = {}; ps.forEach(function(p){ byId[p.PatrolID] = p; });
+  var T = function(h, rows, n){ return '<table><thead><tr>' + h.map(function(c, i){ return '<th' + (n[i] ? ' class="n"' : '') + '>' + c + '</th>'; }).join('') + '</tr></thead><tbody>' + rows.map(function(r){ return '<tr>' + r.map(function(c, i){ return '<td' + (n[i] ? ' class="n"' : '') + '>' + c + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>'; };
+  var dl = function(s){ return gb(s, { weekday:'short', day:'numeric', month:'short' }); }, hm = function(s, sec){ return s ? new Date(s).toLocaleTimeString('en-GB', sec ? { hour:'2-digit', minute:'2-digit', second:'2-digit' } : { hour:'2-digit', minute:'2-digit' }) : ''; };
+
+  /* what stands out */
+  var f = [];
+  if (rev.length) f.push('<b>' + rev.length + ' of ' + cl.length + ' closed patrols need a check.</b> The reason is in the patrol list below.');
+  if (dur.length && exp.length && avg(dur) < avg(exp) / 2) f.push('Patrols took <b>' + r1(avg(dur)) + ' min</b> on average. The route is expected to take ' + r1(avg(exp)) + ' min.');
+  if (fast) f.push('<b>' + fast + ' of ' + good.length + ' accepted scans</b> came sooner after the previous point than the minimum walking time.');
+  if (missed) f.push('<b>' + missed + ' checkpoints</b> were missed on closed patrols.');
+  if (flags.length) f.push('<b>' + flags.length + ' checklist answers</b> raised an issue.');
+  var empty = days.filter(function(q){ return q <= last && !ps.some(function(p){ return dayOf(p) === q; }); });
+  if (empty.length) f.push('No patrol was recorded on <b>' + empty.map(dl).join(', ') + '</b>.');
+  var gap = 0, gapAt = ''; ps.forEach(function(p, i){ if (i) { var h = (new Date(p.StartTime) - new Date(ps[i-1].StartTime)) / 3600000; if (h > gap) { gap = h; gapAt = dl(dayOf(ps[i-1])) + ' ' + hm(ps[i-1].StartTime) + ' and ' + dl(dayOf(p)) + ' ' + hm(p.StartTime); } } });
+  if (gap >= 4) f.push('The longest time between two patrols was <b>' + r1(gap) + ' hours</b>, between ' + gapAt + '.');
+  var pos = good.filter(function(s){ return num(s.Latitude) && num(s.Longitude); }).map(function(s){ return { lat:num(s.Latitude), lng:num(s.Longitude) }; }), far = pos.reduce(function(a, p){ return Math.max(a, metres(pos[0], p)); }, 0);
+  if (far > 1000) f.push('Scans of this one location were made up to <b>' + r1(far / 1000) + ' km apart</b>.');
+  if (!num(x.site.Latitude) && !x.cps.some(function(c){ return num(c.Latitude); })) f.push('No coordinates are saved for this location, so distance from the site was <b>not checked</b>.');
+
+  /* day and hour grid */
+  var grid = '<table class="hr"><tr><th></th>'; for (var h = 0; h < 24; h++) grid += '<th>' + h + '</th>'; grid += '<th>Total</th></tr>';
+  days.forEach(function(q){
+    var l = ps.filter(function(p){ return dayOf(p) === q; }); grid += '<tr><td class="lab">' + dl(q) + '</td>';
+    for (var h = 0; h < 24; h++) { var n = l.filter(function(p){ return new Date(p.StartTime).getHours() === h; }).length; grid += '<td class="' + (n > 2 ? 'h3' : n ? 'h' + n : q > last ? 'fut' : '') + '">' + (n || '') + '</td>'; }
+    grid += '<td class="tot">' + (q > last ? '–' : l.length) + '</td></tr>';
+  }); grid += '</table>';
+
+  /* tables */
+  var guards = {}; ps.forEach(function(p){ (guards[p.GuardID] = guards[p.GuardID] || []).push(p); });
+  var gT = T(['Guard','ID','Patrols','Completed','Avg score','Avg min','Too fast','Refused scans','To check'], Object.keys(guards).map(function(k){ var l = guards[k], c = l.filter(closed), q = l.filter(function(p){ return p.Status === 'Completed'; });
+    return [esc(l[0].GuardName), esc(k), l.length, c.length ? pct(q.length, c.length) + '%' : '–', c.length ? Math.round(avg(c.map(function(p){ return num(p.Score); }))) : '–', q.length ? r1(avg(q.map(function(p){ return num(p.DurationMin); }))) : '–', sum(l, 'TooFast'), sum(l, 'RejectedScans'), l.filter(function(p){ return reviewOf(p).length; }).length]; }), [0,0,1,1,1,1,1,1,1]);
+  var many = x.routes.length > 1, cT = T([many ? 'Route / #' : '#','Checkpoint','Area','Scanned','Missed','Avg min from previous','Minimum','Too fast'], x.cps.map(function(c){
+    var ok = good.filter(function(s){ return s.CheckpointID === c.CheckpointID; }), gp = ok.filter(function(s){ return num(s.Seq) !== 1 && s.GapSec !== ''; }).map(function(s){ return num(s.GapSec) / 60; });
+    return [(many ? esc(c.RouteID) + ' / ' : '') + esc(c.Seq), esc(c.Name), esc(c.Zone), ok.length, cl.filter(function(p){ return p.RouteID === c.RouteID && String(p.ScannedSeqs).split(',').map(Number).indexOf(num(c.Seq)) < 0; }).length, gp.length ? r1(avg(gp)) : '–', num(c.Seq) === 1 ? '–' : num(c.MinMinutesFromPrev), ok.filter(function(s){ return String(s.Result).indexOf('TOO_FAST') >= 0; }).length]; }), [0,0,0,1,1,1,1,1]);
+  var pT = T(['No.','Start','Guard','Status','Points','Min','Score','Check because'], ps.map(function(p, i){ return [i + 1, dl(dayOf(p)) + ' ' + hm(p.StartTime), esc(p.GuardName), esc(p.Status), num(p.PointsScanned) + '/' + num(p.PointsTotal), p.DurationMin === '' ? '–' : num(p.DurationMin), p.Score === '' ? '–' : num(p.Score), esc(reviewOf(p).join(', '))]; }), [1,0,0,0,1,1,1,0]);
+  var fT = flags.length ? T(['Time','Guard','Question','Answer','Remark'], flags.map(function(r){ var p = byId[r.PatrolID] || {}; return [dl(dayOf(p)) + ' ' + hm(r.Timestamp), esc(p.GuardName), esc(r.Question), '<b>' + esc(r.Answer) + '</b>', esc(r.Comment) + (r.PhotoLink ? ' <a href="' + esc(r.PhotoLink) + '">photo</a>' : '')]; }), []) : '<p>No checklist answer raised an issue. Checklists submitted: ' + done.length + '.</p>';
+  var dT = x.duty.length ? T(['Checked in','Guard','Valid until','GPS accuracy','Photo'], x.duty.map(function(q){ return [dl(ymd(new Date(q.Timestamp))) + ' ' + hm(q.Timestamp), esc(q.GuardName), hm(q.ValidUntil), q.AccuracyM === '' ? 'no location' : '± ' + num(q.AccuracyM) + ' m', q.PhotoLink ? '<a href="' + esc(q.PhotoLink) + '">Open photo</a>' : '']; }), []) : '<p>No duty check-in was recorded this week.</p>';
+
+  /* one block per patrol, one after the other so the map server is not flooded */
+  var blocks = [];
+  return ps.reduce(function(chain, p, i){
+    return chain.then(function(){
+      var sc = x.scans.filter(function(s){ return s.PatrolID === p.PatrolID; });
+      return bwMap(sc).then(function(map){
+        var why = reviewOf(p), notes = map ? gpsInfo(sc).notes : [], bits = [esc(p.GuardName), esc(p.Status), num(p.PointsScanned) + '/' + num(p.PointsTotal) + ' points'];
+        if (p.DurationMin !== '') bits.push(num(p.DurationMin) + ' min' + (num(p.ExpectedMin) ? ' (expected ' + num(p.ExpectedMin) + ')' : ''));
+        if (p.Score !== '') bits.push('score ' + num(p.Score)); if (num(p.OfflineScans)) bits.push(num(p.OfflineScans) + ' scans without signal');
+        var hit = String(p.ScannedSeqs).split(',').map(Number), miss = x.cps.filter(function(c){ return c.RouteID === p.RouteID && hit.indexOf(num(c.Seq)) < 0; });
+        blocks.push('<div class="pt"><h3>' + (i + 1) + '. ' + dl(dayOf(p)) + ', ' + hm(p.StartTime) + (many ? ' · ' + esc(p.RouteName) : '') + '</h3><p class="m">' + bits.join(' · ') + '</p>' + (why.length ? '<p class="why"><b>Check:</b> ' + esc(why.join(', ')) + '</p>' : '') +
+          '<div class="two"><div>' + (map || '<div class="nomap">No map: the phone gave no location</div>') + notes.map(function(n){ return '<p class="m">' + esc(n) + '</p>'; }).join('') + '</div><div>' +
+          T(['#','Checkpoint','Time','Result'], sc.map(function(s){ var r = String(s.Result); return [esc(s.Seq), esc(s.CheckpointName), hm(s.Timestamp, 1), r === 'OK' ? 'OK' : r.indexOf('OK') === 0 ? 'accepted, ' + esc(r.slice(3).replace(/_/g, ' ').toLowerCase()) : '<b>refused</b>, ' + esc(r.replace('REJECTED_', '').replace(/_/g, ' ').toLowerCase().replace('duplicate', 'repeat scan'))]; }).concat(miss.map(function(c){ return [esc(c.Seq), esc(c.Name), '–', '<b>' + (closed(p) ? 'missed' : 'not yet') + '</b>']; })), []) + '</div></div></div>');
+      });
+    });
+  }, Promise.resolve()).then(function(){
+    var k = [['Patrols', ps.length, done.length + ' completed'], ['Completed', cl.length ? pct(done.length, cl.length) + '%' : '–', 'of closed patrols'], ['To check', rev.length, 'see patrol list'], ['Average time', dur.length ? r1(avg(dur)) + ' min' : '–', exp.length ? 'expected ' + r1(avg(exp)) : ''],
+      ['Average score', cl.length ? Math.round(avg(cl.map(function(p){ return num(p.Score); }))) : '–', 'out of 100'], ['Missed points', missed, 'on closed patrols'], ['Refused scans', refused, 'repeat or wrong order'], ['Checklist issues', flags.length, 'flagged answers']];
+    var css = '*{box-sizing:border-box}body{margin:0;background:#e9e7da;color:#1C1B14;font:13px/1.45 "Segoe UI",system-ui,Arial,sans-serif}.pg{max-width:900px;margin:0 auto;background:#fff;padding:0 34px 34px}header{background:#FEEE00;margin:0 -34px 20px;padding:22px 34px;-webkit-print-color-adjust:exact;print-color-adjust:exact}header small{font-weight:800;letter-spacing:1.5px}h1{font-size:28px;line-height:1.15;margin:4px 0}h2{font-size:18px;margin:26px 0 8px;break-after:avoid}h3{font-size:15px;margin:0}p{margin:4px 0}.m{color:#55534a;font-size:12px}.note{border:2px solid #1C1B14;padding:8px 12px;margin:0 0 14px}' +
+      '.k{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.k div{border:1px solid #cfccb8;padding:9px 12px}.k b{display:block;font-size:24px;line-height:1.15}.k span{font-size:12px;color:#55534a}.k i{font-style:normal;font-weight:700}ul{margin:6px 0;padding-left:20px}li{margin:4px 0}table{border-collapse:collapse;width:100%;font-size:12px}th{text-align:left;border-bottom:2px solid #1C1B14;padding:5px 6px;font-size:11px;vertical-align:bottom}td{border-bottom:1px solid #dedbc8;padding:5px 6px;vertical-align:top}tr{break-inside:avoid}.n{text-align:right;font-variant-numeric:tabular-nums}' +
+      '.hr{table-layout:fixed}.hr th:first-child{width:84px}.hr th:last-child{width:44px}.hr th,.hr td{text-align:center;padding:3px 0;font-size:11px;border:1px solid #dedbc8}.hr .lab{text-align:left;padding:3px 6px;white-space:nowrap}.hr td{-webkit-print-color-adjust:exact;print-color-adjust:exact}.h1{background:#c9c9c9}.h2{background:#8a8a8a;color:#fff}.h3{background:#1C1B14;color:#fff}.fut{background:repeating-linear-gradient(45deg,#fff 0 3px,#eee 3px 6px)}.tot{font-weight:800}.pt{border-top:2px solid #1C1B14;padding:9px 0 12px;break-inside:avoid}.pt td,.pt th{padding:3px 5px;font-size:11px}.rt{break-before:page}.why{background:#f0f0f0;padding:5px 9px;-webkit-print-color-adjust:exact;print-color-adjust:exact}.two{display:grid;grid-template-columns:1.2fr 1fr;gap:14px;margin-top:8px}.map{width:100%;height:auto;border:1px solid #1C1B14;display:block}.nomap{border:1px dashed #888;padding:50px 10px;text-align:center}.sign{display:grid;grid-template-columns:1fr 1fr 1fr;gap:24px;margin-top:40px;break-inside:avoid}.sign div{border-top:1px solid #1C1B14;padding-top:5px}a{color:#2445C2}' +
+      '@media(max-width:640px){.k{grid-template-columns:1fr 1fr}.two{grid-template-columns:1fr}.pg{padding:0 14px 20px}header{margin:0 -14px 16px;padding:18px 14px}.wide{overflow-x:auto}}@page{size:A4;margin:12mm}@media print{body{background:#fff}.pg{max-width:none;padding:0}header{margin:0 0 14px;padding:16px 18px}}';
+    return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(x.site.SiteName) + ' patrol report, ' + weekName(ws) + '</title><style>' + css + '</style></head><body><div class="pg">' +
+      '<header><small>SLP GUARD PATROL · WEEKLY REPORT</small><h1>' + esc(x.site.SiteName) + '</h1><div><b>' + weekName(ws) + ' ' + pd(we).getFullYear() + '</b> · Location ID ' + esc(site) + (x.site.City ? ' · ' + esc(x.site.City) : '') + ' · Made ' + dl(today) + ' ' + hm(new Date()) + '</div></header>' +
+      (today <= we ? '<p class="note"><b>This week is not finished.</b> The report covers patrols up to ' + dl(today) + '. Download it again after ' + dl(we) + '.</p>' : '') +
+      '<div class="k">' + k.map(function(c){ return '<div><i>' + c[0] + '</i><b>' + c[1] + '</b><span>' + c[2] + '</span></div>'; }).join('') + '</div>' +
+      '<h2>What stands out</h2>' + (ps.length ? '<ul>' + (f.length ? f : ['Nothing unusual this week.']).map(function(t){ return '<li>' + t + '</li>'; }).join('') + '</ul>' : '<p>No patrols were recorded at this location this week.</p>') +
+      '<h2>When patrols started</h2><p class="m">Number of patrols started in each hour. Darker means more. Striped days have not happened yet.</p><div class="wide">' + grid + '</div>' +
+      (ps.length ? '<h2>Patrol list</h2><div class="wide">' + pT + '</div><h2>Guards</h2><div class="wide">' + gT + '</div>' : '') + '<h2>Checkpoints</h2><div class="wide">' + cT + '</div><h2>Checklist issues</h2><div class="wide">' + fT + '</div><h2>Duty check-ins</h2><div class="wide">' + dT + '</div><div class="sign"><div>Reviewed by</div><div>Signature</div><div>Date</div></div>' +
+      (ps.length ? '<h2 class="rt">Route of each patrol</h2><p class="m">Black round numbers are accepted scans. White square numbers include a refused scan. The dashed line joins accepted scans in time order; it is not every step walked. A thin line ties a moved number to its true spot.</p>' + blocks.join('') : '') +
+      '</div></body></html>';
+  });
+}
+
+/* ---------- CSV */
+$('bCsv').onclick = function(){
+  if (!F) return;
+  var cols = ['PatrolID','Date','SiteName','RouteName','GuardID','GuardName','StartTime','ScansDoneTime','SubmittedTime','Status','PointsTotal','PointsScanned','OutOfOrder','RejectedScans','TooFast','GPSFlags','DurationMin','ExpectedMin','ChecklistIssues','Score','EndReason','OfflineScans'];
+  var csv = cols.join(',') + '\n' + F.patrols.map(function(p){ return cols.map(function(c){ return '"' + String(c === 'Date' ? dayOf(p) : p[c] == null ? '' : p[c]).replace(/"/g,'""') + '"'; }).join(','); }).join('\n');
+  var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type:'text/csv' }));
+  a.download = 'patrols_' + $('fFrom').value + '_to_' + $('fTo').value + '.csv'; document.body.appendChild(a); a.click(); a.remove();
+};
+
+/* ---------- QR cards: different colour + shape + number per checkpoint */
+var COLORS = ['#2445C2','#C62828','#12805C','#7B3FB8','#D2570F','#0E7C86','#A3195B','#4E5B12','#1C1B14','#8A5A00'];
+var SHAPES = [
+  function(c){ return '<circle cx="50" cy="50" r="46" fill="' + c + '"/>'; },
+  function(c){ return '<rect x="6" y="6" width="88" height="88" rx="10" fill="' + c + '"/>'; },
+  function(c){ return '<polygon points="50,4 96,90 4,90" fill="' + c + '"/>'; },
+  function(c){ return '<polygon points="50,2 98,50 50,98 2,50" fill="' + c + '"/>'; },
+  function(c){ return '<polygon points="50,3 91,26 91,74 50,97 9,74 9,26" fill="' + c + '"/>'; },
+  function(c){ return '<polygon points="50,2 62,36 98,37 69,58 80,94 50,73 20,94 31,58 2,37 38,36" fill="' + c + '"/>'; }
+];
+var SHAPE_NAMES = ['CIRCLE','SQUARE','TRIANGLE','DIAMOND','HEXAGON','STAR'];
+function loadQr(){
+  if (window.qrcode) return Promise.resolve();
+  var get = function(u){ return new Promise(function(res, rej){ var s = document.createElement('script'); s.src = u; s.onload = res; s.onerror = function(){ rej(new Error('The QR cards need internet.')); }; document.head.appendChild(s); }); };
+  return get('https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js').catch(function(){ return get('https://unpkg.com/qrcode-generator@1.4.4/qrcode.js'); });
+}
+$('bQR').onclick = function(){
+  $('cards').innerHTML = '<div class="empty">Loading…</div>';
+  Promise.all([api('apiAdminQR', PIN, $('qRoute').value), loadQr()]).then(function(r){
+    var list = r[0];
+    if (!list.length) { $('cards').innerHTML = '<div class="empty">No checkpoints with tokens. Run Patrol System › Fill missing QR tokens in the sheet.</div>'; return; }
+    var cards = list.map(function(c, i){
+      var k = num(c.seq) - 1, col = COLORS[k % COLORS.length], sh = k % SHAPES.length;
+      var q = qrcode(0, 'M'); q.addData(c.qr); q.make();
+      var ty = sh === 2 ? 70 : 62;
+      var shape = '<svg class="shape" viewBox="0 0 100 100">' + SHAPES[sh](col) + '<text x="50" y="' + ty + '" text-anchor="middle" font-size="' + (sh === 5 ? (String(c.seq).length > 1 ? 27 : 36) : String(c.seq).length > 1 ? 38 : 46) + '" font-weight="900" fill="#fff" font-family="system-ui,sans-serif">' + esc(c.seq) + '</text></svg>';
+      return '<div class="qc" style="--c:' + col + '"><div class="top">' + shape +
+        '<div><div class="ttl">' + esc(c.name) + '</div><div class="meta">' + esc(c.seq) + ' of ' + esc(c.total) + (c.zone ? ' · ' + esc(c.zone) : '') + '</div><div class="meta">' + esc(c.site) + '</div></div></div>' +
+        '<div class="qr">' + q.createSvgTag({ cellSize:6, margin:0, scalable:true }) + '</div>' +
+        '<div class="foot"><span>SLP GUARD PATROL</span><span>' + esc(c.id) + '</span></div></div>';
+    }), h = '';
+    for (var n = 0; n < cards.length; n += 9) h += '<div class="sheet">' + cards.slice(n, n + 9).join('') + '</div>';
+    $('cards').innerHTML = h;
+  }).catch(function(e){ $('cards').innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; });
+};
+</script>
+</body>
+</html>
