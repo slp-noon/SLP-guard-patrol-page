@@ -185,7 +185,7 @@
     </div>
   </section>
   <section class="view hidden" id="vSites"><div class="panel"><h3>Sites</h3><div class="sub">Click a column to sort</div><div id="tSites"></div></div></section>
-  <section class="view hidden" id="vGuards"><div id="fxGrd"></div><div class="panel" id="grdRoot"><h3>Guard performance</h3><div class="sub">Click a name to open that guard’s folder</div><div id="tGuards"></div></div></section>
+  <section class="view hidden" id="vGuards"><p id="repBar" class="hidden" style="margin:0 0 12px"></p><div id="fxGrd"></div><div class="panel" id="grdRoot"><h3>Guard performance</h3><div class="sub">Click a name to open that guard’s folder</div><div id="tGuards"></div></div></section>
   <section class="view hidden" id="vPatrols"><div class="panel"><h3>All patrols</h3><div class="sub">Click a patrol to see the route taken, time between points and the checklist</div><div id="tPatrols"></div></div></section>
   <section class="view hidden" id="vDuty"><div class="panel"><h3>Shifts</h3><div class="sub">A shift starts with the live duty photo and ends with a live selfie holding the ID card when the guard logs out. Open the photos to check the place and the card. The app cannot check these by itself.</div><div id="tDuty"></div></div></section>
   <section class="view hidden" id="vCps"><div class="panel"><h3>Checkpoints</h3><div class="sub">How often each point was scanned, missed or reached too fast</div><div id="tCps"></div></div></section>
@@ -218,14 +218,24 @@ function api(fn){
   var a = [].slice.call(arguments,1);
   if (IN_GOOGLE) return new Promise(function(res,rej){ var r = google.script.run.withSuccessHandler(res).withFailureHandler(function(e){ rej(e && e.message ? e : new Error(String(e))); }); r[fn].apply(r,a); });
   if (!LIVE) return local(fn, a);
-  return remote(fn, a).catch(function(e){ if (!e.net || !SAVED) throw e; LIVE = false; renderNet(); return local(fn, a); });
+  return remote(fn, a).catch(function(e){ if (!e.net || !SAVED) throw e;
+    if (fn === 'apiAdminPresence' && ++MISSED < 2 && navigator.onLine !== false) throw e; // one missed check of the lights is not "offline"
+    LIVE = false; renderNet(); return local(fn, a); });
 }
+var MISSED = 0;
+/* a request that fails is sent once more before the app calls itself offline (not after a long wait without an answer) */
 function remote(fn, a){
+  return remoteOnce(fn, a).catch(function(e){
+    if (!e.net || e.slow || navigator.onLine === false) throw e;
+    return new Promise(function(r){ setTimeout(r, 1200); }).then(function(){ return remoteOnce(fn, a); });
+  }).then(function(d){ MISSED = 0; return d; });
+}
+function remoteOnce(fn, a){
   var ctl = new AbortController(), t = setTimeout(function(){ ctl.abort(); }, fn === 'apiAdminLogin' ? 20000 : 45000), dev = '';
   try { dev = localStorage.getItem('slpadm_dev') || ''; } catch(e) {}
   return fetch(API_URL, { method:'POST', redirect:'follow', headers:{ 'Content-Type':'text/plain;charset=utf-8' }, body:JSON.stringify({ fn:fn, args:a, dev:dev }), signal:ctl.signal })
     .then(function(r){ if (!r.ok) throw new Error('status ' + r.status); return r.json(); })
-    .then(function(j){ clearTimeout(t); return j; }, function(){ clearTimeout(t); var e = new Error('No connection. Check the internet and try again.'); e.net = true; throw e; })
+    .then(function(j){ clearTimeout(t); return j; }, function(){ clearTimeout(t); var e = new Error('No connection. Check the internet and try again.'); e.net = true; e.slow = ctl.signal.aborted; throw e; })
     .then(function(j){
       if (!j.ok) throw new Error(j.error || 'Server error.');
       if (fn === 'apiAdminLogin' && j.data.dev) try { localStorage.setItem('slpadm_dev', j.data.dev); } catch(e) {}
@@ -334,7 +344,7 @@ function renderNet(){
   renderPres();
   $('net').classList.remove('hidden'); $('net').classList.toggle('off', !LIVE);
   $('netT').textContent = (LIVE ? 'ONLINE' + (SAVED ? ' · copy saved ' + stamp(SAVED.at) + ', opens offline too' : '')
-    : (wait ? 'SAVED COPY from ' : 'OFFLINE · last updated ') + (SAVED ? stamp(SAVED.at) + ' · holds ' + md(SAVED.from) + ' to ' + md(SAVED.to) : '–') + (wait ? ' · getting the latest…' : '')) + (NOTE ? ' · ' + NOTE : '');
+    : (wait ? 'SAVED COPY from ' : 'OFFLINE · last updated ') + (SAVED ? stamp(SAVED.at) + ' · holds ' + md(SAVED.from) + ' to ' + md(SAVED.to) : '–') + (wait ? ' · getting the latest…' : ' · trying again by itself')) + (NOTE ? ' · ' + NOTE : '');
 }
 function openSite(p){
   var b = $('bIn'), txt = b.textContent; if (!p || b.disabled) return;
@@ -373,7 +383,8 @@ if (!IN_GOOGLE) {
   addEventListener('online', refresh);
   addEventListener('offline', function(){ if (SAVED) { LIVE = false; renderNet(); } });
   document.addEventListener('visibilitychange', function(){ if (!document.hidden && (!LIVE || Date.now() - FRESH > 120000)) refresh(); });
-  setInterval(function(){ if (!LIVE && !document.hidden) refresh(); }, 30000);
+  setInterval(function(){ if (!LIVE && !document.hidden) refresh(); }, 8000);
+  addEventListener('focus', function(){ if (!LIVE) refresh(); });
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function(){});
   // the guard app shares this address: put its own page back in case its older helper kept this one in its place
   if (window.caches) caches.keys().then(function(ks){
@@ -391,7 +402,7 @@ if (!IN_GOOGLE) {
     [].forEach.call(document.querySelectorAll('.view'), function(v){ v.classList.toggle('hidden', v.id !== b.getAttribute('data-v')); });
     $('crumb').classList.toggle('hidden', !CUR || b.getAttribute('data-v') === 'vLoc');
     if (D && b.getAttribute('data-v') === 'vChk') renderFx('chk'); if (D && b.getAttribute('data-v') === 'vGuards') renderFx('grd');
-    poll(5000);
+    if (LIVE) poll(5000); else refresh();
   };
 });
 
@@ -467,7 +478,7 @@ function renderPres(){
 }
 /* The open app asks every 30 seconds, on return to the app and on every page change. When a shift or patrol started or ended, all pages are loaded again. */
 var SIG = '', POLL = 0;
-function sigOf(p){ return JSON.stringify(((p && p.list) || []).map(function(x){ return [x.GuardID, x.duty && [x.duty.since, x.duty.end, x.duty.rounds], x.patrol && x.patrol.status]; })); }
+function sigOf(p){ return ((p && p.rep) || '') + JSON.stringify(((p && p.list) || []).map(function(x){ return [x.GuardID, x.duty && [x.duty.since, x.duty.end, x.duty.rounds], x.patrol && x.patrol.status]; })); }
 function poll(gap){
   if (!PIN || !LIVE || !D || BUSY || document.hidden || Date.now() - POLL < (gap || 0)) return;
   POLL = Date.now();
@@ -477,7 +488,7 @@ function poll(gap){
     if (sigOf(p) === SIG) return;
     loadWeeks(); if (!IN_GOOGLE) { FRESH = Date.now(); keepCopy(); }
     if (SHOWN && $('fFrom').value === SHOWN.from && $('fTo').value === SHOWN.to) load(true); else SIG = sigOf(p); // new dates are being typed: LOAD brings the rest
-  }).catch(function(){});
+  }).catch(function(){ setTimeout(poll, 5000); }); // look again soon
 }
 document.addEventListener('visibilitychange', function(){ poll(3000); });
 setInterval(function(){ poll(); }, 30000);
@@ -497,6 +508,11 @@ function shiftText(d, day){ // "Dec 23 09:10 PM to 09:14 PM"; day = the day is a
   var t = function(v){ return day ? tm(v) : dtm(v); }, end = d.EndTime, same = end && dayAt(end) === dayAt(d.Timestamp);
   return t(d.Timestamp) + (end ? ' to ' + (same ? tm(end) : dtm(end)) + ' (' + hrs(new Date(end) - new Date(d.Timestamp)) + ')' : shiftState(d) === 'On duty' ? ', still on duty' : ', no logout');
 }
+/* the PDF of this guard, location and day in Google Drive */
+function repLink(d, t){
+  var id = d.SiteID + '|' + d.GuardID + '|' + dayAt(d.Timestamp), r = (D.reports || []).filter(function(x){ return x.id === id; })[0];
+  return r ? '<a href="' + esc(r.link) + '" target="_blank" rel="noopener">' + t + '</a>' : '';
+}
 function shiftState(d){ var s = shiftsOf(D.duty, [], []).filter(function(x){ return x.d.DutyID === d.DutyID; })[0]; return s ? s.state : ''; }
 /* one line for a location: who is on duty, or the last shift there */
 function locShift(id){
@@ -513,9 +529,9 @@ function renderDutyList(){
   var rows = viewShifts().reverse().map(function(s){
     var d = s.d, pill = s.state === 'Ended' ? '<span class="pill p-ok">✓ Ended</span>' : s.state === 'On duty' ? '<span class="pill p-mut">… On duty</span>' : '<span class="pill p-warn">! No logout</span>';
     return { c:[esc(d.GuardName), esc(d.SiteName), dtm(d.Timestamp), d.EndTime ? dtm(d.EndTime) : '–', d.EndTime ? hrs(s.ms) : '–', pill, s.rounds + (s.planned ? ' of ' + s.planned : ''), s.first == null ? '–' : s.first + ' min',
-      link(d.PhotoLink, 'Start photo'), d.EndTime && !d.EndPhotoLink ? '<span class="pill p-bad">! missing</span>' : link(d.EndPhotoLink, 'End selfie'), [shiftPlace(d) || '–', shiftPlace(d, 1) || '–'].join(' / '), esc([d.Note, d.EndNote].filter(Boolean).join(' · '))] };
+      link(d.PhotoLink, 'Start photo'), d.EndTime && !d.EndPhotoLink ? '<span class="pill p-bad">! missing</span>' : link(d.EndPhotoLink, 'End selfie'), repLink(d, 'Report') || '–', [shiftPlace(d) || '–', shiftPlace(d, 1) || '–'].join(' / '), esc([d.Note, d.EndNote].filter(Boolean).join(' · '))] };
   });
-  $('tDuty').innerHTML = rows.length ? table(['Guard','Site','Shift start','Shift end','Hours','Status','Rounds done','First round after','Start photo','End selfie + ID','Distance from site, start / end','Note'], rows, [], 'duty') : '<div class="empty">No shifts in this period</div>';
+  $('tDuty').innerHTML = rows.length ? table(['Guard','Site','Shift start','Shift end','Hours','Status','Rounds done','First round after','Start photo','End selfie + ID','Daily report','Distance from site, start / end','Note'], rows, [], 'duty') : '<div class="empty">No shifts in this period</div>';
 }
 
 function closed(p){ return p.Status !== 'In progress' && p.Status !== 'Checklist pending'; }
@@ -674,6 +690,8 @@ function renderGuards(){
     return { c:[lamp(k) + fxLink('grd', { guard:k }, x.p.GuardName), esc(k), z.length, z.length ? shiftText(z[z.length - 1].d) : '–', en.length ? r1(en.reduce(function(a, s){ return a + s.ms / 36e5; }, 0)) : '–', x.n, x.closed ? pct(x.done, x.closed) + '%' : '–', x.score.length ? scorePill(Math.round(avg(x.score))) : '–',
       x.dur.length ? r1(avg(x.dur)) : '–', x.missed, x.ooo, x.rej, x.fast, x.gps, x.issues, dtm(x.last)] };
   });
+  $('repBar').classList.toggle('hidden', !D.reportFolder);
+  if (D.reportFolder) $('repBar').innerHTML = '<a href="' + esc(D.reportFolder) + '" target="_blank" rel="noopener"><b>Open the daily reports folder in Google Drive</b></a>';
   $('tGuards').innerHTML = rows.length ? table(['Guard','ID','Shifts','Last shift','Hours','Patrols','Completion','Avg score','Avg min','Missed pts','Out of order','Refused scans','Too fast','GPS flags','Issues reported','Last patrol'], rows, [0,0,1,0,1,1,1,1,1,1,1,1,1,1,1,0], 'guards') : '<div class="empty">No guards</div>';
 }
 function renderPatrols(){
@@ -792,7 +810,7 @@ function shiftsHtml(sh){
   if (!sh.length) return '';
   return '<div class="panel" style="margin:0 0 12px"><h3>' + (sh.length === 1 ? 'Shift' : 'Shifts') + '</h3>' + sh.slice().reverse().map(function(s){ var d = s.d;
     return '<p style="margin:6px 0 0">' + shiftText(d, true) + ' · ' + s.rounds + (s.planned ? ' of ' + s.planned : '') + ' rounds' + (d.PhotoLink ? ' · <a href="' + esc(d.PhotoLink) + '" target="_blank" rel="noopener">start photo</a>' : '') +
-      (d.EndPhotoLink ? ' · <a href="' + esc(d.EndPhotoLink) + '" target="_blank" rel="noopener">end selfie</a>' : d.EndTime ? ' · <b>end selfie missing</b>' : '') + '</p>'; }).join('') + '</div>';
+      (d.EndPhotoLink ? ' · <a href="' + esc(d.EndPhotoLink) + '" target="_blank" rel="noopener">end selfie</a>' : d.EndTime ? ' · <b>end selfie missing</b>' : '') + (repLink(d, 1) ? ' · <b>' + repLink(d, 'daily report (PDF)') + '</b>' : '') + '</p>'; }).join('') + '</div>';
 }
 function logsHtml(k, ps){
   if (!ps.length) return '<div class="panel empty">No patrols in this folder</div>';
