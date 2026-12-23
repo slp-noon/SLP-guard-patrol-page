@@ -83,7 +83,7 @@
   .crumb { font-size:15px; margin-bottom:4px; } .lnk { background:none; border:0; padding:0; color:var(--blue); text-decoration:underline; font-size:inherit; }
   .b.sm { padding:7px 11px; font-size:12px; } .b:disabled { opacity:.6; cursor:wait; }
   #crumb { background:var(--cream); border:1px solid var(--line); border-radius:14px; padding:12px 16px; margin-bottom:14px; }
-  .rmap { height:380px; position:relative; border-radius:12px; border:1px solid var(--line); background:#F4F2E6; margin-top:8px; z-index:0; }
+  .rmap { height:460px; position:relative; border-radius:12px; border:1px solid var(--line); background:#F4F2E6; margin-top:8px; z-index:0; }
   .mk { display:grid; place-items:center; min-width:28px; height:28px; padding:0 7px; border-radius:14px; color:#fff; font-weight:900; font-size:13px; border:2px solid #fff; box-shadow:0 1px 4px rgba(0,0,0,.5); white-space:nowrap; transform:translate(-50%,-50%); width:max-content; }
   .mk.plan { background:#fff !important; color:var(--mut); border:2px dashed var(--mut); box-shadow:none; }
   .arr { color:var(--blue); font-size:16px; line-height:16px; width:16px; text-align:center; }
@@ -986,7 +986,7 @@ function drawMap(sc, pts, box, reg){
       L.marker([l[0].lat, l[0].lng], { icon:L.divIcon({ className:'', iconSize:[0,0], html:'<div class="mk" style="background:' + bad.col + '">' + l.map(function(s){ return esc(s.seq); }).join(' · ') + '</div>' }), zIndexOffset:l[0].ok ? 100 : 0 })
         .bindPopup(l.map(function(s){ return '<b>' + esc(s.seq) + '. ' + esc(s.name) + '</b><br>' + tm(s.at) + ' · ' + esc(s.res) + (s.acc ? ' · GPS ±' + Math.round(s.acc) + ' m' : ''); }).join('<br>')).addTo(M);
     });
-    M.fitBounds(L.latLngBounds(all).pad(0.25), { maxZoom:20 });
+    M.fitBounds(L.latLngBounds(all).pad(0.1), { maxZoom:21 });
   }).catch(function(){ if (document.body.contains(holder)) holder.innerHTML = '<div class="empty">The map could not load. Check the internet connection, or use “Open in Google Maps”.</div>'; });
 }
 
@@ -1133,6 +1133,65 @@ function repWish(){
   o.name = ((o.exec ? 'Executive overview - ' : 'Ground report - ') + s.name + ' - ' + g.name + ' - ' + f.replace('T', ' ') + ' to ' + t.replace('T', ' ')).replace(/:/g, '.').replace(/[^A-Za-z0-9 .()\-]/g, ' ').replace(/ +/g, ' ');
   return o;
 }
+/* the large map of one round: street map behind, every checkpoint numbered, numbers that would overlap moved apart */
+var MAPPIC = {};
+function drawRoute(g){
+  var W0 = 640, H0 = 440, q = 2, c = document.createElement('canvas'); c.width = W0 * q; c.height = (H0 + 34) * q; var x = c.getContext('2d'); x.scale(q, q);
+  function w(a, o){ var n = 256 * Math.pow(2, g.v), r = a * Math.PI / 180; return { x:(o + 180) / 360 * n, y:(1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n }; }
+  function pill(px, py, t, col){ x.font = '800 11px Arial'; var b = x.measureText(t).width + 12; px = Math.max(b / 2 + 4, Math.min(W0 - b / 2 - 4, px)); x.fillStyle = col; x.beginPath(); x.rect(px - b / 2, py - 8, b, 16); x.fill(); x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, px, py + .5); }
+  return new Promise(function(ok){ if (!g.bg) return ok(null); var im = new Image(); im.onload = function(){ ok(im); }; im.onerror = function(){ ok(null); }; im.src = g.bg; }).then(function(im){
+    x.fillStyle = '#F4F2E6'; x.fillRect(0, 0, W0, H0 + 34);
+    if (im) { var f = Math.pow(2, g.v - g.z); x.imageSmoothingQuality = 'high'; x.drawImage(im, W0 / 2 - 320 * f, H0 / 2 - 220 * f, 640 * f, 440 * f); x.fillStyle = 'rgba(255,255,255,.3)'; x.fillRect(0, 0, W0, H0); }
+    else { x.strokeStyle = '#DDD9C3'; x.lineWidth = 1; for (var i = 40; i < W0; i += 40) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, H0); if (i < H0) { x.moveTo(0, i); x.lineTo(W0, i); } x.stroke(); } }
+    var mid = w(g.a, g.o), r = g.pts.length > 40 ? 11 : 15, m = g.pts.map(function(p, n){ var s = w(p.a, p.o), X = s.x - mid.x + W0 / 2, Y = s.y - mid.y + H0 / 2; return { p:p, tx:X, ty:Y, x:X + Math.cos(n * 2.4) * (1 + n * .3), y:Y + Math.sin(n * 2.4) * (1 + n * .3) }; });
+    for (var it = 0; it < 300; it++) { m.forEach(function(s, n){ for (var j = n + 1; j < m.length; j++) { var b = m[j], dx = b.x - s.x, dy = b.y - s.y, d = Math.hypot(dx, dy) || .1, need = 2 * r + (m.length < 9 ? 34 : 10); if (d < need) { var k = (need - d) / 2 / d; s.x -= dx * k; s.y -= dy * k; b.x += dx * k; b.y += dy * k; } } });
+      m.forEach(function(s){ s.x = Math.max(r + 5, Math.min(W0 - r - 5, s.x)); s.y = Math.max(r + 22, Math.min(H0 - r - 22, s.y)); }); }
+    x.lineCap = x.lineJoin = 'round';
+    // every line bends around the other numbers, so it is clear which two it joins
+    var way = m.slice(1).map(function(s, n){
+      var o = m[n], dx = s.x - o.x, dy = s.y - o.y, d = Math.hypot(dx, dy) || 1, best = null;
+      [0, .1, -.1, .2, -.2, .32, -.32, .45, -.45, .6, -.6].forEach(function(b){
+        var cx = (o.x + s.x) / 2 - dy * b, cy = (o.y + s.y) / 2 + dx * b, l = [], cost = Math.abs(b) * 14;
+        for (var i = 0; i <= 160; i++) { var u = i / 160, v = 1 - u; l.push({ x:v * v * o.x + 2 * v * u * cx + u * u * s.x, y:v * v * o.y + 2 * v * u * cy + u * u * s.y }); }
+        l = l.filter(function(p){ return Math.hypot(p.x - o.x, p.y - o.y) > r + 1 && Math.hypot(p.x - s.x, p.y - s.y) > r + 4; });
+        l.forEach(function(p){ if (p.x < 4 || p.y < 4 || p.x > W0 - 4 || p.y > H0 - 4) cost += 1.5; });
+        m.forEach(function(q){ if (q === o || q === s) return; var near = l.reduce(function(a, p){ return Math.min(a, Math.hypot(p.x - q.x, p.y - q.y)); }, 1e9); if (near < r + 5) cost += 20 + (r + 5 - near) * 3; });
+        if (!best || cost < best.cost) best = { l:l, cost:cost };
+      });
+      return best.l;
+    });
+    way.forEach(function(l){ if (l.length < 2) return;
+      [['rgba(255,255,255,.9)', 5], ['#2445C2', 2]].forEach(function(k){ x.strokeStyle = k[0]; x.lineWidth = k[1]; x.beginPath(); l.slice(0, -2).forEach(function(p, i){ if (i) x.lineTo(p.x, p.y); else x.moveTo(p.x, p.y); }); x.stroke(); }); });
+    way.forEach(function(l){ if (l.length < 2) return; var e = l[l.length - 1], b = l[Math.max(0, l.length - 14)];
+      x.save(); x.translate(e.x, e.y); x.rotate(Math.atan2(e.y - b.y, e.x - b.x)); x.fillStyle = '#2445C2'; x.strokeStyle = '#fff'; x.lineWidth = 1; x.beginPath(); x.moveTo(2, 0); x.lineTo(-8, -4.5); x.lineTo(-8, 4.5); x.closePath(); x.stroke(); x.fill(); x.restore(); });
+    m.forEach(function(s, n){ x.beginPath(); x.arc(s.x, s.y, r, 0, 7); x.fillStyle = !n ? '#12805C' : n === m.length - 1 ? '#C62828' : s.p.f ? '#A85B00' : '#1C1B14'; x.fill(); x.lineWidth = 2; x.strokeStyle = '#fff'; x.stroke(); x.fillStyle = '#fff'; x.font = '800 ' + (r > 12 ? 14 : 11) + 'px Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(s.p.q, s.x, s.y + .5); });
+    // START and END go on the side with the most room
+    var put = [];
+    if (m.length > 1) [[m[0], 'START', '#12805C', 27], [m[m.length - 1], 'END', '#C62828', 20]].forEach(function(e){
+      var s = e[0], best = null; [[0, -r - 11], [0, r + 11], [-r - e[3] - 3, 0], [r + e[3] + 3, 0]].forEach(function(k){
+        var X = s.x + k[0], Y = s.y + k[1], cost = X < e[3] + 4 || X > W0 - e[3] - 4 || Y < 10 || Y > H0 - 10 ? 500 : 0;
+        m.concat(put).forEach(function(q){ if (q === s) return; var gx = Math.max(0, Math.abs(q.x - X) - e[3]), gy = Math.max(0, Math.abs(q.y - Y) - 8), g = Math.hypot(gx, gy); if (g < r + 3) cost += 60 + (r + 3 - g) * 4; });
+        way.forEach(function(l){ l.forEach(function(p){ if (Math.abs(p.x - X) < e[3] + 2 && Math.abs(p.y - Y) < 10) cost += .5; }); });
+        if (!best || cost < best.cost) best = { x:X, y:Y, cost:cost };
+      });
+      put.push(best); pill(best.x, best.y, e[1], e[2]);
+    });
+    var mpp = 156543.034 * Math.cos(g.a * Math.PI / 180) / Math.pow(2, g.v), nice = [2,5,10,20,50,100,200,500,1000,2000,5000,10000,50000].filter(function(v){ return v / mpp <= 110; }).pop() || 2, bw = nice / mpp;
+    x.fillStyle = 'rgba(255,255,255,.9)'; x.fillRect(W0 - bw - 66, 6, bw + 60, 20); x.strokeStyle = x.fillStyle = '#1C1B14'; x.lineWidth = 2; x.beginPath(); x.moveTo(W0 - bw - 58, 13); x.lineTo(W0 - bw - 58, 19); x.lineTo(W0 - 58, 19); x.lineTo(W0 - 58, 13); x.stroke(); x.font = '700 11px Arial'; x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillText(nice < 1000 ? nice + ' m' : nice / 1000 + ' km', W0 - 50, 16);
+    x.fillStyle = '#fff'; x.fillRect(0, H0, W0, 34); var px = 4;
+    [['#12805C', 'Start'], ['#1C1B14', 'Scan OK'], ['#A85B00', 'Accepted, but flagged (see the table)'], ['#C62828', 'End']].forEach(function(l){ x.fillStyle = l[0]; x.beginPath(); x.arc(px + 5, H0 + 9, 5, 0, 7); x.fill(); x.fillStyle = '#1C1B14'; x.font = '700 10.5px Arial'; x.fillText(l[1], px + 14, H0 + 9.5); px += x.measureText(l[1]).width + 30; });
+    var acc = g.pts.map(function(p){ return p.c; }).sort(function(p, s){ return p - s; })[Math.floor(g.pts.length / 2)], out = g.pts.filter(function(p){ return p.far; });
+    x.fillStyle = '#5E5C4C'; x.font = '10px Arial'; x.fillText(out.length ? 'Far away, so shown at the edge: ' + out.slice(0, 3).map(function(p){ return 'point ' + p.q + ' (' + p.far + ' m)'; }).join(', ') + (out.length > 3 ? ' and more' : '') + '.' : 'Phone location at each scan' + (acc ? ', good to about ' + Math.round(acc) + ' m' : '') + '. Overlapping numbers are moved apart. Lines show the order, not every step walked.', 4, H0 + 25);
+    return c.toDataURL('image/jpeg', .86);
+  });
+}
+/* draws the maps this report needs; maps made before are used again */
+function repMaps(o){
+  if (!o.maps) return Promise.resolve({});
+  return api('apiAdminReport', PIN, { from:o.from, to:o.to, sites:o.sites, guards:o.guards, skipGuards:o.skipGuards, geo:true, have:Object.keys(MAPPIC) }).then(function(r){
+    var pics = {}; return (r.maps || []).reduce(function(w, m){ return w.then(function(){ return MAPPIC[m.key] || (m.g ? drawRoute(m.g) : ''); }).then(function(u){ if (u) { pics[m.id] = u; if (!m.g || m.g.bg) MAPPIC[m.key] = u; } }); }, Promise.resolve()).then(function(){ return pics; });
+  });
+}
 function repRun(btn, work){
   var o; try { o = repWish(); } catch(e) { $('rMsg').textContent = e.message; return; }
   var bs = [$('bRepShow'), $('bRepPdf'), $('bRepXls')], old = btn.textContent;
@@ -1143,16 +1202,16 @@ function repCount(sh, ro, name, blob, exec){
   return saveFile(blob, name, [exec ? 'Executive Overviews' : 'Ground Reports']).then(function(where){ return 'Ready: ' + name + ' (' + plural(sh, 'shift') + ', ' + plural(ro, 'round') + '). ' + where; });
 }
 $('bRepShow').onclick = function(){
-  return repRun(this, function(o){ delete o.name; o.view = true;
-    return api('apiAdminReport', PIN, o).then(function(r){ return new Promise(function(done){
+  return repRun(this, function(o){ delete o.name; o.view = true; var pics;
+    return repMaps(o).then(function(p){ pics = p; o.pics = {}; Object.keys(p).forEach(function(k){ o.pics[k] = 1; }); return api('apiAdminReport', PIN, o); }).then(function(r){ return new Promise(function(done){
       var v = $('rView'); $('rBox').classList.remove('hidden');
       v.onload = function(){ var b = v.contentDocument; if (b && b.body) { b.body.style.margin = '6px'; v.style.height = b.documentElement.scrollHeight + 20 + 'px'; } done('The report is shown below (' + plural(r.shifts, 'shift') + ', ' + plural(r.rounds, 'round') + '). Download it if it looks right.'); };
-      v.srcdoc = r.html.replace('<head>', '<head><base target="_blank">');
+      v.srcdoc = r.html.replace('<head>', '<head><base target="_blank">').replace(/src="map:([^"]+)"/g, function(t, id){ return 'src="' + (pics[id] || '') + '"'; });
     }); }); });
 };
 $('bRepPdf').onclick = function(){
   return repRun(this, function(o){ var name = o.name + '.pdf'; delete o.name;
-    return api('apiAdminReport', PIN, o).then(function(r){
+    return repMaps(o).then(function(p){ o.pics = p; return api('apiAdminReport', PIN, o); }).then(function(r){
       var b = atob(r.pdf), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
       return repCount(r.shifts, r.rounds, name, new Blob([u], { type:'application/pdf' }), o.exec);
     }); });
@@ -1218,11 +1277,11 @@ function tile(z, x, y){
 }
 function bwMap(sc){
   var i = gpsInfo(sc), g = i.g; if (!g.length) return Promise.resolve('');
-  var WD = 640, HT = 285;
+  var WD = 640, HT = 400;
   function px(s, z){ var n = 256 * Math.pow(2, z), r = s.lat * Math.PI / 180; return { x:(s.lng + 180) / 360 * n, y:(1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n }; }
   var u = g.map(function(s){ return px(s, 0); }), xs = u.map(function(p){ return p.x; }), ys = u.map(function(p){ return p.y; });
   var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
-  var z = Math.min(20, Math.log(Math.min((WD - 130) / (x1 - x0 || 1e-12), (HT - 110) / (y1 - y0 || 1e-12))) / Math.LN2), k = Math.pow(2, z);
+  var z = Math.min(21, Math.log(Math.min((WD - 130) / (x1 - x0 || 1e-12), (HT - 110) / (y1 - y0 || 1e-12))) / Math.LN2), k = Math.pow(2, z);
   var ox = (x0 + x1) / 2 * k - WD / 2, oy = (y0 + y1) / 2 * k - HT / 2;
   var tz = Math.max(0, Math.min(19, Math.round(z))), ts = 256 * Math.pow(2, z - tz), jobs = [];
   for (var tx = Math.floor(ox / ts); tx * ts < ox + WD; tx++) for (var ty = Math.floor(oy / ts); ty * ts < oy + HT; ty++) (function(a, b){ jobs.push(tile(tz, a, b).then(function(im){ return { im:im, x:a * ts - ox, y:b * ts - oy }; })); })(tx, ty);
