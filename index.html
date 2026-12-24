@@ -119,6 +119,32 @@
     </div>
   </section>
 
+  <!-- SHIFT ENDS WITH PATROLS MISSING -->
+  <section id="vWhy" class="hidden">
+    <div class="card">
+      <h1 id="whyTitle">Patrols are missing</h1>
+      <p class="muted" id="whySub"></p>
+      <label for="whyTxt" style="display:block;font-weight:700;margin-bottom:6px">Why are patrols missing? (required)</label>
+      <textarea id="whyTxt" maxlength="300" placeholder="For example: sick, sent home by the supervisor, area closed"></textarea>
+      <div class="err" id="eWhy"></div>
+      <button class="btn main" id="bWhy" style="margin-top:12px">CONTINUE TO SELFIE</button>
+      <button class="link" id="bWhyBack">Go back, I am still on duty</button>
+    </div>
+  </section>
+
+  <!-- SKIP THE NEXT PATROL -->
+  <section id="vSkip" class="hidden">
+    <div class="card">
+      <h1 id="skipTitle">Skip patrol</h1>
+      <p class="muted">Your supervisor will see that this patrol was skipped, and your remark.</p>
+      <label for="skipTxt" style="display:block;font-weight:700;margin-bottom:6px">Why are you skipping it? (required)</label>
+      <textarea id="skipTxt" maxlength="300" placeholder="For example: truck unloading at the gate, called to an incident"></textarea>
+      <div class="err" id="eSkip"></div>
+      <button class="btn main" id="bSkipOk" style="margin-top:12px">SKIP THIS PATROL</button>
+      <button class="link" id="bSkipBack">Go back, I will do the patrol</button>
+    </div>
+  </section>
+
   <!-- HOME -->
   <section id="vHome" class="hidden">
     <div class="card">
@@ -126,6 +152,7 @@
       <p id="dutyTxt" style="font-weight:700;color:var(--ok)"></p>
       <p class="muted">Go to <b>checkpoint 1</b> of your route and press start. Scan every QR in order. The patrol closes by itself when all points are scanned.</p>
       <button class="btn main" id="bStart">▶ START PATROL – SCAN</button>
+      <button class="btn ghost hidden" id="bSkip">SKIP THIS PATROL</button>
       <p class="muted center" id="offReady"></p>
       <button class="link hidden" id="bEndShift">End shift and log out</button>
     </div>
@@ -201,7 +228,7 @@ function api(fn){
     r[fn].apply(r, args);
   });
 }
-function show(v){ ['vLogin','vDuty','vHome','vScan','vCheck','vDone'].forEach(function(x){ $(x).classList.toggle('hidden', x !== v); }); window.scrollTo(0,0); }
+function show(v){ ['vLogin','vDuty','vWhy','vSkip','vHome','vScan','vCheck','vDone'].forEach(function(x){ $(x).classList.toggle('hidden', x !== v); }); window.scrollTo(0,0); }
 function spin(on){ $('spin').classList.toggle('hidden', !on); }
 var toastT;
 function toast(msg, ok){
@@ -244,7 +271,7 @@ function drop(ids){ localStorage.setItem('slpp_q', JSON.stringify(loadQ().filter
 /* last known state, so the page can be reopened without signal */
 function keepState(){
   if (IN_GOOGLE || !S.guard) return;
-  try { localStorage.setItem('slpp_c', JSON.stringify({ gid:S.gid, pin:S.pin, guard:S.guard, site:S.site, dutyRequired:S.dutyRequired, duty:S.duty, late:S.late, active:S.active, checklist:S.checklist, shiftDone:S.shiftDone, offline:S.offline })); } catch(e){}
+  try { localStorage.setItem('slpp_c', JSON.stringify({ gid:S.gid, pin:S.pin, guard:S.guard, site:S.site, dutyRequired:S.dutyRequired, duty:S.duty, late:S.late, rounds:S.rounds, active:S.active, checklist:S.checklist, shiftDone:S.shiftDone, offline:S.offline })); } catch(e){}
 }
 function cached(gid, pin){ var c = readLS('slpp_c', null); return c && c.gid === gid && c.pin === pin && c.offline ? c : null; }
 function setNote(t){ try { localStorage.setItem('slpp_n', JSON.stringify(t)); } catch(e){} renderNet(); }
@@ -291,7 +318,7 @@ function sendUser(u){
 /* the server's view replaces the phone's once everything is sent; a checklist being filled in is not touched */
 function applyState(st){
   function on(v){ return !$(v).classList.contains('hidden'); }
-  S.active = st.active; S.duty = st.duty; S.late = st.late || null; S.shiftDone = !!st.shiftDone; if (st.checklist && !on('vCheck')) S.checklist = st.checklist;
+  S.active = st.active; S.duty = st.duty; S.late = st.late || null; if (st.rounds) S.rounds = st.rounds; S.shiftDone = !!st.shiftDone; if (st.checklist && !on('vCheck')) S.checklist = st.checklist;
   keepState(); renderDuty();
   var pending = S.active && S.active.status === 'Checklist pending';
   if (on('vScan')) { if (pending) { S.answers = {}; route(); } else renderProgress(); }
@@ -330,7 +357,7 @@ function offlineScan(ev){
     if (!store(ev)) return { ok:false, msg:'This phone has no storage left. Move to a place with signal and scan again.' };
     me.done = true; a.scanned++;
     var all = a.scanned >= a.total;
-    if (all) { a.status = 'Checklist pending'; S.checklist = O.checklist.filter(function(it){ return !(S.shiftDone && it.shift); }); }
+    if (all) { a.status = 'Checklist pending'; S.checklist = O.checklist.filter(function(it){ return !(S.shiftDone && it.shift && !(S.rounds && S.rounds.planned > 1 && nextNo() === S.rounds.planned)); }); }
     S.active = a;
     return { ok:true, allDone:all, msg:'Saved on phone. ' + (all ? 'All ' + a.total + ' checkpoints done.' + (S.checklist.some(must) ? ' Now fill the checklist.' : '') : 'Checkpoint ' + pt.seq + ' of ' + a.total + ': ' + pt.name) };
   });
@@ -341,7 +368,7 @@ window.addEventListener('online', function(){ sync(); });
 document.addEventListener('visibilitychange', function(){ if (!document.hidden) sync(); });
 setInterval(function(){ if (navigator.onLine !== false) sync(); }, 20000);
 /* tells the dashboard that this phone is in use, only while the page is open on the screen */
-setInterval(function(){ if (S.guard && S.duty && !document.hidden && navigator.onLine !== false && !loadQ().length) api('apiPing', S.gid, S.pin).catch(function(){}); }, 240000);
+setInterval(function(){ if (S.guard && S.duty && !document.hidden && navigator.onLine !== false && !loadQ().length) api('apiPing', S.gid, S.pin).then(function(r){ if (r && r.rounds && !loadQ().length) { S.rounds = r.rounds; keepState(); renderDuty(); } }).catch(function(){}); }, 240000);
 if (!IN_GOOGLE && 'serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').catch(function(){});
   navigator.serviceWorker.ready.then(function(){ swReady = true; renderNet(); });
@@ -353,7 +380,7 @@ function login(gid, pin, silent){
   return sync().then(function(){ return api('apiGuardLogin', gid, pin); }).then(function(r){
     // records still waiting on this phone are newer than what the server knows
     var c = loadQ().some(function(ev){ return ev.gid === gid && ev.pin === pin; }) ? cached(gid, pin) : null;
-    if (c) { r.active = c.active; r.checklist = c.checklist; r.shiftDone = c.shiftDone; }
+    if (c) { r.active = c.active; r.checklist = c.checklist; r.shiftDone = c.shiftDone; r.rounds = c.rounds; }
     return r;
   }, function(e){
     var c = e.net ? cached(gid, pin) : null;
@@ -364,7 +391,7 @@ function login(gid, pin, silent){
     spin(false);
     S.offline = r.offline || null; S.shiftDone = !!r.shiftDone;
     S.gid = gid; S.pin = pin; S.guard = r.guard; S.active = r.active; S.checklist = r.checklist;
-    S.site = r.site || null; S.dutyRequired = !!r.dutyRequired; S.duty = r.duty || null; S.late = r.late || null;
+    S.site = r.site || null; S.dutyRequired = !!r.dutyRequired; S.duty = r.duty || null; S.late = r.late || null; S.rounds = r.rounds || null;
     S.end = readLS('slpp_end', null); // Log out was pressed, the selfie is still missing
     if (S.end && (S.end.gid !== r.guard.id || Date.now() - S.end.at > 2 * 3600000 || (S.duty && S.duty.id !== S.end.duty.id))) dropEnd();
     localStorage.setItem('slpp_g', JSON.stringify({ gid:gid, pin:pin }));
@@ -424,31 +451,69 @@ $('bStart').onclick = function(){
 function needDuty(){ return S.dutyRequired && !(S.duty && new Date(S.duty.until) > new Date()); }
 /* the time of the shift is over, but it was never ended: the end selfie comes before anything new */
 function openLate(){ var d = S.duty || S.late, now = Date.now(), u = d ? +new Date(d.until) : 0; return u && u <= now && now - u < 4 * 3600000 ? d : null; }
-function dropEnd(){ S.end = null; try { localStorage.removeItem('slpp_end'); } catch(e){} }
+function dropEnd(){ S.end = null; S.why = ''; try { localStorage.removeItem('slpp_end'); } catch(e){} }
 function hhmm(iso){ var d = new Date(iso); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
 function renderDuty(){
   $('bEndShift').classList.toggle('hidden', !S.duty);
-  $('dutyTxt').textContent = S.duty ? 'On duty' + (S.site ? ' at ' + S.site.name : '') + ' since ' + hhmm(S.duty.since) + ' · until ' + hhmm(S.duty.until) : '';
+  $('dutyTxt').textContent = S.duty ? 'On duty' + (S.site ? ' at ' + S.site.name : '') + ' since ' + hhmm(S.duty.since) + ' · until ' + hhmm(S.duty.until) + (S.rounds && S.rounds.planned ? ' · ' + S.rounds.done + ' of ' + S.rounds.planned + ' patrols done' + (S.rounds.skipped ? ', ' + S.rounds.skipped + ' skipped' : '') : '') : '';
+  var n = nextNo();
+  $('bStart').textContent = '▶ START PATROL' + (n ? ' ' + n + ' OF ' + S.rounds.planned : '') + ' – SCAN';
+  $('bSkip').classList.toggle('hidden', !n || IN_GOOGLE); $('bSkip').textContent = 'SKIP PATROL ' + n;
 }
+/* number of the next planned patrol of this shift, 0 = all are done or skipped, or not known */
+function nextNo(){ var r = S.duty && S.rounds, n = r ? r.done + (r.skipped || 0) + 1 : 0; return r && n <= r.planned ? n : 0; }
+$('bSkip').onclick = function(){
+  if (needDuty()) { route(); return; }
+  $('skipTitle').textContent = 'Skip patrol ' + nextNo() + ' of ' + S.rounds.planned; $('skipTxt').value = ''; $('eSkip').textContent = ''; show('vSkip');
+};
+$('bSkipBack').onclick = function(){ route(); };
+$('bSkipOk').onclick = function(){
+  var t = $('skipTxt').value.replace(/\s+/g, ' ').trim(), n = nextNo();
+  if (t.length < 3) { $('eSkip').textContent = 'Write the reason first.'; $('skipTxt').focus(); return; }
+  if (needDuty() || !n) { route(); return; }
+  if (!store(newEvent('skip', { reason:t }))) { $('eSkip').textContent = 'This phone has no storage left. Free some space and try again.'; return; }
+  S.rounds.skipped = (S.rounds.skipped || 0) + 1; S.active = null; keepState(); renderDuty(); show('vHome'); toast('Patrol ' + n + ' skipped. Your remark is saved.', true); sync();
+};
+/* patrols missing in this shift, or null */
+function missing(){ var r = S.end ? S.end.rounds : S.rounds; return r && r.done + (r.skipped || 0) < r.planned ? r : null; }
 /* ---------- end of shift: Log out asks for a live selfie with the ID card */
 function askEnd(){
   if (S.active) { toast('Your patrol is still open. Finish it, or end it early, before you end your shift.', false); return; }
   if (S.end) { endScreen(); return; }
-  if (!confirm('End your shift and log out? You will take a selfie holding your ID card.')) return;
+  var few = missing();
+  if (!confirm((few ? 'You have done ' + few.done + ' of ' + few.planned + ' patrols' + (few.skipped ? ' and skipped ' + few.skipped : '') + '. ' : '') + 'End your shift and log out? You will take a selfie holding your ID card.')) return;
   // the end time is saved now; the selfie is added to it
   var d = S.duty || openLate();
   if (!IN_GOOGLE && d) {
     if (store(newEvent('out', { first:true, duty:d.id, geo:S.geo }))) {
-      S.end = { gid:S.guard.id, duty:d, at:Date.now() }; try { localStorage.setItem('slpp_end', JSON.stringify(S.end)); } catch(e){}
+      S.end = { gid:S.guard.id, duty:d, at:Date.now(), rounds:S.rounds }; keepEnd();
       sync();
     }
   }
   endScreen();
 }
+function keepEnd(){ try { localStorage.setItem('slpp_end', JSON.stringify(S.end)); } catch(e){} }
+/* the end can be taken back only while the 12 hours are running */
+function noBack(){ return !!openLate() || !!(S.end && new Date(S.end.duty.until) <= new Date()); }
+$('bWhy').onclick = function(){
+  var t = $('whyTxt').value.replace(/\s+/g, ' ').trim();
+  if (t.length < 3) { $('eWhy').textContent = 'Write the reason first.'; $('whyTxt').focus(); return; }
+  S.why = t;
+  if (S.end) { S.end.why = t; keepEnd(); store(newEvent('out', { first:true, why:t, duty:S.end.duty.id, geo:S.geo })); sync(); } // the reason is there even if the selfie never comes
+  endScreen();
+};
 function endScreen(){
-  var late = !S.end && openLate();
+  var late = !S.end && openLate(), few = missing();
+  if (S.end && S.end.why) S.why = S.end.why;
+  if (few && !S.why) {
+    stopCam(); stopDutyCam();
+    $('whyTitle').textContent = few.done + ' of ' + few.planned + ' patrols done' + (few.skipped ? ', ' + few.skipped + ' skipped' : '');
+    $('whySub').textContent = (S.end ? 'Your shift ended at ' + hhmm(new Date(S.end.at).toISOString()) + '. ' : late ? 'Your shift that started at ' + hhmm(late.since) + ' has not been ended yet. ' : '') + 'Your supervisor will see this reason. After it, take the selfie with your ID card.';
+    $('whyTxt').value = ''; $('eWhy').textContent = ''; $('bWhyBack').classList.toggle('hidden', noBack());
+    show('vWhy'); return;
+  }
   dutyFront = true; dutyMode(true);
-  $('bDutyBack').classList.toggle('hidden', !!openLate() || !!(S.end && new Date(S.end.duty.until) <= new Date()));
+  $('bDutyBack').classList.toggle('hidden', noBack());
   $('dutySub').textContent = (S.end ? 'Your shift ended at ' + hhmm(new Date(S.end.at).toISOString()) + '. Your selfie is still missing. ' : late ? 'Your shift that started at ' + hhmm(late.since) + ' has not been ended yet. End it now. ' : '') + 'Stand in front of the main gate or inside the warehouse. Hold your company ID card next to your face so the name can be read, and take a selfie now. Saved photos are not accepted.';
   stopCam(); show('vDuty'); startDutyCam();
 }
@@ -460,7 +525,7 @@ function dutyMode(end){
   $('bDutySend').textContent = end ? '✔ SUBMIT – END SHIFT' : '✔ SUBMIT – START DUTY';
   $('bDutyBack').classList.toggle('hidden', !end); $('bDutyNoPic').classList.add('hidden');
 }
-$('bDutyBack').onclick = function(){
+$('bDutyBack').onclick = $('bWhyBack').onclick = function(){
   if (S.end) {
     if (!store(newEvent('back', { duty:S.end.duty.id }))) { toast('This phone has no storage left. Free some space and try again.', false); return; }
     S.duty = S.end.duty; dropEnd(); keepState(); renderDuty(); sync();
@@ -469,7 +534,7 @@ $('bDutyBack').onclick = function(){
 $('bDutyNoPic').onclick = function(){ if (confirm('End your shift without a photo? Your supervisor will see that the photo is missing.')) endShift('', S.dutyWhy || 'camera did not start'); };
 /* kept on the phone first, then sent, so a shift can also end where there is no signal */
 function endShift(photo, why){
-  var ev = newEvent('out', { duty:((S.end && S.end.duty) || S.duty || S.late || {}).id, photo:photo, geo:S.geo, reason:why || '', remark:$('endRemTxt').value.trim() }), at = hhmm(new Date(S.end ? S.end.at : ev.at).toISOString());
+  var ev = newEvent('out', { duty:((S.end && S.end.duty) || S.duty || S.late || {}).id, why:S.why || '', photo:photo, geo:S.geo, reason:why || '', remark:$('endRemTxt').value.trim() }), at = hhmm(new Date(S.end ? S.end.at : ev.at).toISOString());
   function leave(msg){
     stopDutyCam(); dropEnd(); localStorage.removeItem('slpp_g'); localStorage.removeItem('slpp_c'); dropDraft();
     try { sessionStorage.setItem('slpp_bye', msg); } catch(e){}
@@ -477,7 +542,7 @@ function endShift(photo, why){
   }
   $('bDutySend').disabled = $('bDutyNoPic').disabled = true; spin(true);
   function stop(m){ spin(false); $('bDutySend').disabled = $('bDutyNoPic').disabled = false; $('eDuty').textContent = m; }
-  if (IN_GOOGLE) { api('apiSync', S.gid, S.pin, [{ id:ev.id, type:'out', at:ev.at, photo:photo, geo:ev.geo, reason:ev.reason, remark:ev.remark }], Date.now(), device()).then(function(r){ var x = r.results[0]; if (x.ok) leave('Shift ended at ' + at + '.'); else stop(x.msg); }, function(e){ stop(e.message); }); return; }
+  if (IN_GOOGLE) { api('apiSync', S.gid, S.pin, [{ id:ev.id, type:'out', why:ev.why, at:ev.at, photo:photo, geo:ev.geo, reason:ev.reason, remark:ev.remark }], Date.now(), device()).then(function(r){ var x = r.results[0]; if (x.ok) leave('Shift ended at ' + at + '.'); else stop(x.msg); }, function(e){ stop(e.message); }); return; }
   if (!store(ev)) { ev.photo = ''; ev.reason = 'phone storage full'; if (!store(ev)) { stop('This phone has no storage left. Free some space and try again.'); return; } }
   sync().then(sync).then(function(){
     var wait = loadQ().some(function(x){ return x.id === ev.id; });
@@ -560,7 +625,7 @@ $('bDutySend').onclick = function(){
   spin(true); $('bDutySend').disabled = true;
   api('apiDutyCheckin', S.gid, S.pin, S.dutyShot.url, S.dutyShot.at, S.geo, device()).then(function(r){
     spin(false); $('bDutySend').disabled = false;
-    S.duty = r.duty; S.shiftDone = false; S.dutyShot = null; keepState(); renderDuty(); toast(r.msg, true); show('vHome');
+    S.duty = r.duty; S.late = null; S.why = ''; if (S.rounds) S.rounds.done = S.rounds.skipped = 0; api('apiPing', S.gid, S.pin).then(function(q){ if (q && q.rounds && !S.active) { S.rounds = q.rounds; keepState(); renderDuty(); } }).catch(function(){}); S.shiftDone = false; S.dutyShot = null; keepState(); renderDuty(); toast(r.msg, true); show('vHome');
   }).catch(function(e){ spin(false); $('bDutySend').disabled = false; $('eDuty').textContent = e.message; });
 };
 $('bAgain').onclick = function(){ S.active = null; S.checklist = null; show('vHome'); };
@@ -729,7 +794,7 @@ function renderChecklist(){
   var a = S.active || {}, full = (S.checklist || []).some(must);
   $('checkTitle').textContent = full ? 'Patrol checklist' : 'Anything to add?';
   $('bSubmit').textContent = full ? 'SUBMIT CHECKLIST' : 'FINISH PATROL';
-  $('checkSub').textContent = (a.siteName ? a.siteName + ' – ' : '') + 'all ' + (a.total || '') + ' checkpoints scanned. ' + (!full ? 'Your checklist for this shift is already done. Write a remark only if you want to add something, then press Finish patrol.' : S.checklist.some(function(it){ return it.shift; }) ? 'Answer each question and submit. You can add a photo to any answer. This checklist is asked once per shift.' : 'Answer each question and submit.');
+  $('checkSub').textContent = (a.siteName ? a.siteName + ' – ' : '') + 'all ' + (a.total || '') + ' checkpoints scanned. ' + (!full ? 'The full checklist is not needed for this patrol. Write a remark only if you want to add something, then press Finish patrol.' : S.checklist.some(function(it){ return it.shift; }) ? 'Answer each question and submit. You can add a photo to any answer. It is asked after the first and the last patrol of your shift.' : 'Answer each question and submit.');
   var sec = '', h = '';
   (S.checklist || []).forEach(function(it){
     if (it.section !== sec) { sec = it.section; h += '<div class="sec">' + esc(sec) + '</div>'; }
@@ -829,7 +894,8 @@ $('bSubmit').onclick = function(){
     spin(false); $('bSubmit').disabled = false; dropDraft();
     showDone(r);
     if (list.some(function(it){ return it.shift; })) S.shiftDone = true;
-    S.active = null; S.checklist = null; S.answers = {}; keepState();
+    if (S.rounds) S.rounds.done++;
+    S.active = null; S.checklist = null; S.answers = {}; keepState(); renderDuty();
     show('vDone');
     if (!r && navigator.onLine !== false) sync();
   }).catch(function(e){ spin(false); $('bSubmit').disabled = false; $('eCheck').textContent = e.message; });
