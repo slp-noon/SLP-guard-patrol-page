@@ -207,6 +207,7 @@
   <section class="view hidden" id="vChk"><div id="fxChk"></div><div id="chkRoot">
     <div class="panel"><h3>Checklist analysis</h3><div class="sub">Per question: how often it was flagged</div><div id="tChkQ"></div></div>
     <div class="panel"><h3>All flagged answers</h3><div id="tChkF"></div></div>
+    <div class="panel"><h3>Remarks by the guards</h3><div class="sub">Written after a patrol, without reporting a problem</div><div id="tChkR"></div></div>
   </div></section>
   <section class="view hidden" id="vQR">
     <div class="panel noprint"><h3>Print checkpoint QR codes</h3>
@@ -741,6 +742,8 @@ function renderCps(){
   });
   $('tCps').innerHTML = table(['Site','Route','#','Checkpoint','Zone','Scanned','Missed','Missed %','Avg min from prev','Min expected','Too fast','Refused'], rows, [0,0,1,0,0,1,1,1,1,1,1,1], 'cps');
 }
+/* a remark or photo the guard added without reporting a problem */
+function isNote(r){ return r.Flagged !== 'YES' && !!((/^remark/i.test(r.Question) && r.Answer) || r.PhotoLink); }
 function renderChk(){
   var q = {};
   F.responses.forEach(function(r){ var x = q[r.ItemID] = q[r.ItemID] || { sec:r.Section, q:r.Question, n:0, f:0, ans:{} }; x.n++; if (r.Flagged === 'YES') x.f++; if (r.Answer) x.ans[r.Answer] = (x.ans[r.Answer] || 0) + 1; });
@@ -755,6 +758,8 @@ function renderChk(){
     return { id:r.PatrolID, c:[dtm(r.Timestamp), esc(p.SiteName), esc(p.GuardName), esc(r.Question), '<b>' + esc(r.Answer) + '</b>', esc(r.Comment), r.PhotoLink ? '<a href="' + esc(r.PhotoLink) + '">open</a>' : ''] };
   });
   $('tChkF').innerHTML = fl.length ? table(['Time','Site','Guard','Question','Answer','Remark','Photo'], fl, [], 'chkf') : '<div class="empty">No flagged answers</div>';
+  var nt = F.responses.filter(isNote).map(function(r){ var p = F.byId[r.PatrolID] || {}; return { id:r.PatrolID, c:[dtm(r.Timestamp), esc(p.SiteName), esc(p.GuardName), r.PhotoLink ? '–' : esc(r.Answer), r.PhotoLink ? '<a href="' + esc(r.PhotoLink) + '">open</a>' : ''] }; });
+  $('tChkR').innerHTML = nt.length ? table(['Time','Site','Guard','Remark','Photo'], nt, [], 'chkr') : '<div class="empty">No remarks</div>';
 }
 
 /* ---------- folders. Checklist tab: location > day > guard > patrol logs. Guards tab: guard > location > day > patrol logs */
@@ -851,7 +856,7 @@ function logBody(k, p){
     return '<div class="sec"><div class="h"><span>' + esc(n) + '</span><span class="pill ' + (f ? 'p-bad">! ' + plural(f, 'problem') : 'p-ok">✓ OK') + '</span></div>' + by[n].map(function(r){
       return '<div class="q' + (r.Flagged === 'YES' ? ' f' : '') + '"><span>' + esc(r.Question) + (r.Comment ? '<em>' + esc(r.Comment) + '</em>' : '') + '</span><b>' + (r.PhotoLink ? '<a href="' + esc(r.PhotoLink) + '" target="_blank" rel="noopener">Photo</a>' : r.Answer === '' || r.Answer == null ? '–' : esc(r.Answer)) + '</b></div>';
     }).join('') + '</div>';
-  }).join('') + '</div>' : '<div class="empty">No checklist submitted</div>');
+  }).join('') + '</div>' : '<div class="empty">' + (p.Status === 'Completed' ? 'No remark was added after this patrol. The checklist is asked once per shift.' : 'No checklist submitted') + '</div>');
 }
 function drawLogs(k){
   [].forEach.call($(k === 'chk' ? 'fxChk' : 'fxGrd').querySelectorAll('.log'), function(el){
@@ -907,7 +912,7 @@ function openPatrol(pid){
       return '<tr><td>' + esc(r.Question) + '</td><td>' + (r.Flagged === 'YES' ? '<span class="pill p-bad">! ' + esc(r.Answer) + '</span>' : esc(r.Answer)) + '</td><td>' + esc(r.Comment) +
         (r.PhotoLink ? ' <a href="' + esc(r.PhotoLink) + '">photo</a>' : '') + '</td></tr>';
     }).join('') + '</table>';
-  } else h += '<p class="empty">No checklist submitted.</p>';
+  } else h += '<p class="empty">' + (p.Status === 'Completed' ? 'No remark was added after this patrol. The checklist is asked once per shift.' : 'No checklist submitted.') + '</p>';
   $('mbox').innerHTML = h; $('modal').classList.add('show');
   drawMap(sc, pts);
 }
@@ -1376,6 +1381,7 @@ function buildReport(d, site, ws){
   if (few) f.push('<b>' + few + ' of ' + ended + ' ended shifts</b> had fewer rounds than planned.');
   if (nolo) f.push('<b>' + plural(nolo, 'shift') + '</b> ended without a logout, so the end time is not known.');
 
+  var nT = x.resp.filter(isNote).map(function(r){ var p = byId[r.PatrolID] || {}; return [dl(dayOf(p)) + ' ' + hm(r.Timestamp), esc(p.GuardName), r.PhotoLink ? '<a href="' + esc(r.PhotoLink) + '">photo</a>' : esc(r.Answer)]; });
   /* one block per patrol, one after the other so the map server is not flooded */
   var blocks = [];
   return ps.reduce(function(chain, p, i){
@@ -1404,7 +1410,7 @@ function buildReport(d, site, ws){
       '<div class="k">' + k.map(function(c){ return '<div><i>' + c[0] + '</i><b>' + c[1] + '</b><span>' + c[2] + '</span></div>'; }).join('') + '</div>' +
       '<h2>What stands out</h2>' + (ps.length ? '<ul>' + (f.length ? f : ['Nothing unusual on this day.']).map(function(t){ return '<li>' + t + '</li>'; }).join('') + '</ul>' : '<p>No patrols were recorded at this location on this day.</p>') +
       '<h2>When patrols started</h2><p class="m">Number of patrols started in each hour. Darker means more. </p><div class="wide">' + grid + '</div>' +
-      (ps.length ? '<h2>Patrol list</h2><div class="wide">' + pT + '</div><h2>Guards</h2><div class="wide">' + gT + '</div>' : '') + '<h2>Checkpoints</h2><div class="wide">' + cT + '</div><h2>Checklist issues</h2><div class="wide">' + fT + '</div><h2>Shifts</h2><div class="wide">' + dT + '</div><div class="sign"><div>Reviewed by</div><div>Signature</div><div>Date</div></div>' +
+      (ps.length ? '<h2>Patrol list</h2><div class="wide">' + pT + '</div><h2>Guards</h2><div class="wide">' + gT + '</div>' : '') + '<h2>Checkpoints</h2><div class="wide">' + cT + '</div><h2>Checklist issues</h2><div class="wide">' + fT + '</div>' + (nT.length ? '<h2>Remarks by the guards</h2><div class="wide">' + T(['Time','Guard','Remark'], nT, []) + '</div>' : '') + '<h2>Shifts</h2><div class="wide">' + dT + '</div><div class="sign"><div>Reviewed by</div><div>Signature</div><div>Date</div></div>' +
       (ps.length ? '<h2 class="rt">Route of each patrol</h2><p class="m">Black round numbers are accepted scans. White square numbers include a refused scan. The dashed line joins accepted scans in time order; it is not every step walked. A thin line ties a moved number to its true spot.</p>' + blocks.join('') : '') +
       '</div></body></html>';
   });

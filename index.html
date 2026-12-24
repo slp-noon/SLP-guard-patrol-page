@@ -105,6 +105,7 @@
       <button type="button" id="bDutyFlip" style="position:absolute;right:10px;top:10px;z-index:2;border:0;border-radius:22px;padding:11px 16px;font:800 14px system-ui,sans-serif;background:#FEEE00;color:#1C1B14;box-shadow:0 2px 8px rgba(0,0,0,.4)">🔄 SELFIE CAMERA</button>
     </div>
     <div class="card">
+      <div id="endRem" class="hidden"><label for="endRemTxt" style="display:block;font-weight:700;margin-bottom:6px">Anything to add? (optional)</label><textarea id="endRemTxt" maxlength="500" placeholder="Remark for your supervisor"></textarea></div>
       <button class="btn main" id="bDutySnap">📸 TAKE DUTY PHOTO</button>
       <button class="btn main hidden" id="bDutySend">✔ SUBMIT – START DUTY</button>
       <button class="btn ghost hidden" id="bDutyRetake">Retake photo</button>
@@ -147,7 +148,7 @@
   <!-- CHECKLIST -->
   <section id="vCheck" class="hidden">
     <div class="card">
-      <h1>Patrol checklist</h1>
+      <h1 id="checkTitle">Patrol checklist</h1>
       <p class="muted" id="checkSub">All checkpoints scanned. Answer each question and submit.</p>
       <div id="qs"></div>
       <button class="btn main" id="bSubmit">SUBMIT CHECKLIST</button>
@@ -239,7 +240,7 @@ function drop(ids){ localStorage.setItem('slpp_q', JSON.stringify(loadQ().filter
 /* last known state, so the page can be reopened without signal */
 function keepState(){
   if (IN_GOOGLE || !S.guard) return;
-  try { localStorage.setItem('slpp_c', JSON.stringify({ gid:S.gid, pin:S.pin, guard:S.guard, site:S.site, dutyRequired:S.dutyRequired, duty:S.duty, active:S.active, checklist:S.checklist, offline:S.offline })); } catch(e){}
+  try { localStorage.setItem('slpp_c', JSON.stringify({ gid:S.gid, pin:S.pin, guard:S.guard, site:S.site, dutyRequired:S.dutyRequired, duty:S.duty, active:S.active, checklist:S.checklist, shiftDone:S.shiftDone, offline:S.offline })); } catch(e){}
 }
 function cached(gid, pin){ var c = readLS('slpp_c', null); return c && c.gid === gid && c.pin === pin && c.offline ? c : null; }
 function setNote(t){ try { localStorage.setItem('slpp_n', JSON.stringify(t)); } catch(e){} renderNet(); }
@@ -285,10 +286,10 @@ function sendUser(u){
 }
 /* the server's view replaces the phone's once everything is sent; a checklist being filled in is not touched */
 function applyState(st){
-  S.active = st.active; S.duty = st.duty; if (st.checklist) S.checklist = st.checklist;
+  function on(v){ return !$(v).classList.contains('hidden'); }
+  S.active = st.active; S.duty = st.duty; S.shiftDone = !!st.shiftDone; if (st.checklist && !on('vCheck')) S.checklist = st.checklist;
   keepState(); renderDuty();
   var pending = S.active && S.active.status === 'Checklist pending';
-  function on(v){ return !$(v).classList.contains('hidden'); }
   if (on('vScan')) { if (pending) { S.answers = {}; route(); } else renderProgress(); }
   else if (on('vCheck')) { if (!pending) route(); }
   else if ((on('vHome') || on('vDone')) && S.active) { S.answers = {}; route(); }
@@ -325,9 +326,9 @@ function offlineScan(ev){
     if (!store(ev)) return { ok:false, msg:'This phone has no storage left. Move to a place with signal and scan again.' };
     me.done = true; a.scanned++;
     var all = a.scanned >= a.total;
-    if (all) { a.status = 'Checklist pending'; S.checklist = O.checklist; }
+    if (all) { a.status = 'Checklist pending'; S.checklist = O.checklist.filter(function(it){ return !(S.shiftDone && it.shift); }); }
     S.active = a;
-    return { ok:true, allDone:all, msg:'Saved on phone. ' + (all ? 'All ' + a.total + ' checkpoints done. Now fill the checklist.' : 'Checkpoint ' + pt.seq + ' of ' + a.total + ': ' + pt.name) };
+    return { ok:true, allDone:all, msg:'Saved on phone. ' + (all ? 'All ' + a.total + ' checkpoints done.' + (S.checklist.some(must) ? ' Now fill the checklist.' : '') : 'Checkpoint ' + pt.seq + ' of ' + a.total + ': ' + pt.name) };
   });
 }
 /* use the phone's storage when there is no signal, or when older records still wait (the order must stay right) */
@@ -348,7 +349,7 @@ function login(gid, pin, silent){
   return sync().then(function(){ return api('apiGuardLogin', gid, pin); }).then(function(r){
     // records still waiting on this phone are newer than what the server knows
     var c = loadQ().some(function(ev){ return ev.gid === gid && ev.pin === pin; }) ? cached(gid, pin) : null;
-    if (c) { r.active = c.active; r.checklist = c.checklist; }
+    if (c) { r.active = c.active; r.checklist = c.checklist; r.shiftDone = c.shiftDone; }
     return r;
   }, function(e){
     var c = e.net ? cached(gid, pin) : null;
@@ -357,7 +358,7 @@ function login(gid, pin, silent){
     return c;
   }).then(function(r){
     spin(false);
-    S.offline = r.offline || null;
+    S.offline = r.offline || null; S.shiftDone = !!r.shiftDone;
     S.gid = gid; S.pin = pin; S.guard = r.guard; S.active = r.active; S.checklist = r.checklist;
     S.site = r.site || null; S.dutyRequired = !!r.dutyRequired; S.duty = r.duty || null;
     localStorage.setItem('slpp_g', JSON.stringify({ gid:gid, pin:pin }));
@@ -429,7 +430,7 @@ function askEnd(){
 }
 $('bEndShift').onclick = askEnd;
 function dutyMode(end){
-  S.ending = end;
+  S.ending = end; $('endRem').classList.toggle('hidden', !end); $('endRemTxt').value = '';
   $('dutyTitle').textContent = end ? 'End of shift' : 'Report for duty';
   $('bDutySnap').textContent = end ? '🤳 TAKE SELFIE WITH ID CARD' : '📸 TAKE DUTY PHOTO';
   $('bDutySend').textContent = end ? '✔ SUBMIT – END SHIFT' : '✔ SUBMIT – START DUTY';
@@ -439,7 +440,7 @@ $('bDutyBack').onclick = function(){ stopDutyCam(); S.dutyShot = null; dutyMode(
 $('bDutyNoPic').onclick = function(){ if (confirm('End your shift without a photo? Your supervisor will see that the photo is missing.')) endShift('', S.dutyWhy || 'camera did not start'); };
 /* kept on the phone first, then sent, so a shift can also end where there is no signal */
 function endShift(photo, why){
-  var ev = newEvent('out', { photo:photo, geo:S.geo, reason:why || '' }), at = hhmm(new Date(ev.at).toISOString());
+  var ev = newEvent('out', { photo:photo, geo:S.geo, reason:why || '', remark:$('endRemTxt').value.trim() }), at = hhmm(new Date(ev.at).toISOString());
   function leave(msg){
     stopDutyCam(); localStorage.removeItem('slpp_g'); localStorage.removeItem('slpp_c');
     try { sessionStorage.setItem('slpp_bye', msg); } catch(e){}
@@ -447,7 +448,7 @@ function endShift(photo, why){
   }
   $('bDutySend').disabled = $('bDutyNoPic').disabled = true; spin(true);
   function stop(m){ spin(false); $('bDutySend').disabled = $('bDutyNoPic').disabled = false; $('eDuty').textContent = m; }
-  if (IN_GOOGLE) { api('apiSync', S.gid, S.pin, [{ id:ev.id, type:'out', at:ev.at, photo:photo, geo:ev.geo, reason:ev.reason }], Date.now(), device()).then(function(r){ var x = r.results[0]; if (x.ok) leave('Shift ended at ' + at + '.'); else stop(x.msg); }, function(e){ stop(e.message); }); return; }
+  if (IN_GOOGLE) { api('apiSync', S.gid, S.pin, [{ id:ev.id, type:'out', at:ev.at, photo:photo, geo:ev.geo, reason:ev.reason, remark:ev.remark }], Date.now(), device()).then(function(r){ var x = r.results[0]; if (x.ok) leave('Shift ended at ' + at + '.'); else stop(x.msg); }, function(e){ stop(e.message); }); return; }
   if (!store(ev)) { ev.photo = ''; ev.reason = 'phone storage full'; if (!store(ev)) { stop('This phone has no storage left. Free some space and try again.'); return; } }
   sync().then(sync).then(function(){
     var wait = loadQ().some(function(x){ return x.id === ev.id; });
@@ -530,7 +531,7 @@ $('bDutySend').onclick = function(){
   spin(true); $('bDutySend').disabled = true;
   api('apiDutyCheckin', S.gid, S.pin, S.dutyShot.url, S.dutyShot.at, S.geo, device()).then(function(r){
     spin(false); $('bDutySend').disabled = false;
-    S.duty = r.duty; S.dutyShot = null; keepState(); renderDuty(); toast(r.msg, true); show('vHome');
+    S.duty = r.duty; S.shiftDone = false; S.dutyShot = null; keepState(); renderDuty(); toast(r.msg, true); show('vHome');
   }).catch(function(e){ spin(false); $('bDutySend').disabled = false; $('eDuty').textContent = e.message; });
 };
 $('bAgain').onclick = function(){ S.active = null; S.checklist = null; show('vHome'); };
@@ -676,9 +677,14 @@ function isFlag(it, ans){
   }
   return f.toLowerCase().split('|').map(function(x){ return x.trim(); }).indexOf(String(ans).toLowerCase()) >= 0;
 }
+function must(it){ return it.required; }
+/* a remark is needed for a problem, and for a Yes where the question asks for a detail such as the time */
+function needNote(it, ans){ return isFlag(it, ans) || (it.type === 'YESNO' && ans === 'Yes' && /^REMARK/i.test(it.options)); }
 function renderChecklist(){
-  var a = S.active || {};
-  $('checkSub').textContent = (a.siteName ? a.siteName + ' – ' : '') + 'all ' + (a.total || '') + ' checkpoints scanned. Answer each question and submit.';
+  var a = S.active || {}, full = (S.checklist || []).some(must);
+  $('checkTitle').textContent = full ? 'Patrol checklist' : 'Anything to add?';
+  $('bSubmit').textContent = full ? 'SUBMIT CHECKLIST' : 'FINISH PATROL';
+  $('checkSub').textContent = (a.siteName ? a.siteName + ' – ' : '') + 'all ' + (a.total || '') + ' checkpoints scanned. ' + (!full ? 'Your checklist for this shift is already done. Write a remark only if you want to add something, then press Finish patrol.' : S.checklist.some(function(it){ return it.shift; }) ? 'Answer each question and submit. This checklist is asked once per shift.' : 'Answer each question and submit.');
   var sec = '', h = '';
   (S.checklist || []).forEach(function(it){
     if (it.section !== sec) { sec = it.section; h += '<div class="sec">' + esc(sec) + '</div>'; }
@@ -693,7 +699,7 @@ function renderChecklist(){
     } else {
       h += '<textarea class="inp" placeholder="Type here"></textarea>';
     }
-    if (it.type !== 'TEXT' && it.type !== 'PHOTO') h += '<textarea class="remark" placeholder="Remark – what did you find / what action taken?"></textarea>';
+    if (it.type !== 'TEXT' && it.type !== 'PHOTO') h += '<textarea class="remark" placeholder="' + esc(/^REMARK:/i.test(it.options) ? it.options.slice(7).trim() : 'Remark – what did you find / what action taken?') + '"></textarea>';
     h += '</div>';
   });
   $('qs').innerHTML = h; $('eCheck').textContent = '';
@@ -705,7 +711,7 @@ function renderChecklist(){
     function setAns(v){
       S.answers[id].answer = v;
       var fl = isFlag(it, v);
-      if (rem) rem.classList.toggle('show', fl || !!rem.value);
+      if (rem) rem.classList.toggle('show', needNote(it, v) || !!rem.value);
       return fl;
     }
     Array.prototype.forEach.call(q.querySelectorAll('.seg button'), function(b){
@@ -741,7 +747,7 @@ $('bSubmit').onclick = function(){
   for (var i = 0; i < list.length; i++) {
     var it = list[i], a = S.answers[it.id] || {};
     if (it.required && !a.answer) { $('eCheck').textContent = 'Please answer: ' + it.q; return; }
-    if (isFlag(it, a.answer) && !String(a.comment || '').trim()) { $('eCheck').textContent = 'Add a remark for: ' + it.q; return; }
+    if (needNote(it, a.answer) && !String(a.comment || '').trim()) { $('eCheck').textContent = 'Add a remark for: ' + it.q; return; }
   }
   $('eCheck').textContent = ''; $('bSubmit').disabled = true; spin(true);
   var payload = list.map(function(it){ return S.answers[it.id] || { id:it.id, answer:'' }; });
@@ -750,6 +756,7 @@ $('bSubmit').onclick = function(){
   (mustStore() ? Promise.resolve().then(keep) : api('apiSubmitChecklist', S.gid, S.pin, S.active.patrolId, payload, ev.id).catch(function(e){ if (e.net && S.offline) return keep(); throw e; })).then(function(r){
     spin(false); $('bSubmit').disabled = false;
     showDone(r);
+    if (list.some(function(it){ return it.shift; })) S.shiftDone = true;
     S.active = null; S.checklist = null; S.answers = {}; keepState();
     show('vDone');
     if (!r && navigator.onLine !== false) sync();
