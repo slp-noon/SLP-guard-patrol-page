@@ -66,6 +66,10 @@
   .net span { flex:1; } .net button { background:var(--y); color:var(--ink); border:0; border-radius:8px; padding:8px 12px; font-weight:800; font-size:13px; }
   .net.bad { background:var(--bad); color:#fff; margin-top:8px; }
   img.prev { max-width:100%; border-radius:10px; margin-top:8px; }
+  .pic { display:flex; align-items:center; gap:10px; margin-top:8px; flex-wrap:wrap; }
+  .pic label, .pic button { font-size:15px; font-weight:700; color:var(--blue); background:#fff; border:2px solid #d9d6c3; border-radius:12px; padding:9px 14px; cursor:pointer; }
+  .pic label { margin:0; } .pic button { color:var(--bad); }
+  .pic img.prev { width:84px; height:84px; object-fit:cover; margin:0; }
 </style>
 </head>
 <body>
@@ -275,7 +279,7 @@ function sendUser(u){
       gone[x.id] = 1; some = true;
       if (!x.ok) setNote('A saved record was refused: ' + x.msg);
       if (x.ok && x.score !== undefined && x.score !== null) {
-        toast('Saved patrol sent. Score ' + x.score + ' / 100', true);
+        toast('Saved patrol sent.', true);
         if (!$('vDone').classList.contains('hidden')) showDone(x);
       }
     });
@@ -368,7 +372,7 @@ function login(gid, pin, silent){
       if (S.duty) { askEnd(); return; }
       var n = loadQ().length;
       if (n && !confirm(n + ' record(s) are not sent yet. They stay on this phone and are sent when the signal is back. Without signal you cannot log in again. Log out?')) return;
-      stopCam(); stopDutyCam(); localStorage.removeItem('slpp_g'); localStorage.removeItem('slpp_c'); location.reload();
+      stopCam(); stopDutyCam(); localStorage.removeItem('slpp_g'); localStorage.removeItem('slpp_c'); dropDraft(); location.reload();
     };
     $('hello').textContent = 'Hello, ' + r.guard.name;
     keepState(); renderNet();
@@ -442,7 +446,7 @@ $('bDutyNoPic').onclick = function(){ if (confirm('End your shift without a phot
 function endShift(photo, why){
   var ev = newEvent('out', { photo:photo, geo:S.geo, reason:why || '', remark:$('endRemTxt').value.trim() }), at = hhmm(new Date(ev.at).toISOString());
   function leave(msg){
-    stopDutyCam(); localStorage.removeItem('slpp_g'); localStorage.removeItem('slpp_c');
+    stopDutyCam(); localStorage.removeItem('slpp_g'); localStorage.removeItem('slpp_c'); dropDraft();
     try { sessionStorage.setItem('slpp_bye', msg); } catch(e){}
     location.reload();
   }
@@ -537,6 +541,7 @@ $('bDutySend').onclick = function(){
 $('bAgain').onclick = function(){ S.active = null; S.checklist = null; show('vHome'); };
 
 function renderProgress(){
+  if (!S.active || S.active.status !== 'Checklist pending') dropDraft(); // a new patrol starts with an empty checklist
   var a = S.active;
   if (!a) {
     $('routeTitle').textContent = 'Scan checkpoint 1 to start';
@@ -680,11 +685,26 @@ function isFlag(it, ans){
 function must(it){ return it.required; }
 /* a remark is needed for a problem, and for a Yes where the question asks for a detail such as the time */
 function needNote(it, ans){ return isFlag(it, ans) || (it.type === 'YESNO' && ans === 'Yes' && /^REMARK/i.test(it.options)); }
+/* Some phones reload the page when the camera opens: the answers so far are kept on the phone until the checklist is sent. */
+var MAX_PICS = 10, picBusy = 0, draftT;
+function saveDraft(){
+  clearTimeout(draftT); if (!S.active || !S.checklist || $('vCheck').classList.contains('hidden')) return;
+  var d = { gid:S.gid, pin:S.pin, pid:S.active.patrolId || '', a:S.answers };
+  try { localStorage.setItem('slpp_d', JSON.stringify(d)); } catch(e){ // no room for the photos: keep at least the answers
+    try { localStorage.removeItem('slpp_d'); localStorage.setItem('slpp_d', JSON.stringify(d, function(k, v){ return k === 'photo' ? '' : v; })); } catch(x){}
+  }
+}
+function saveSoon(){ clearTimeout(draftT); draftT = setTimeout(saveDraft, 500); }
+function dropDraft(){ clearTimeout(draftT); try { localStorage.removeItem('slpp_d'); } catch(e){} }
+function readDraft(){ var d = readLS('slpp_d', null), pid = S.active && S.active.patrolId; return d && d.gid === S.gid && d.pin === S.pin && !(d.pid && pid && d.pid !== pid) && d.a || {}; }
+window.addEventListener('pagehide', saveDraft);
+function picCount(){ return Object.keys(S.answers).filter(function(k){ return S.answers[k].photo; }).length; }
 function renderChecklist(){
+  if (!Object.keys(S.answers).length) S.answers = readDraft();
   var a = S.active || {}, full = (S.checklist || []).some(must);
   $('checkTitle').textContent = full ? 'Patrol checklist' : 'Anything to add?';
   $('bSubmit').textContent = full ? 'SUBMIT CHECKLIST' : 'FINISH PATROL';
-  $('checkSub').textContent = (a.siteName ? a.siteName + ' – ' : '') + 'all ' + (a.total || '') + ' checkpoints scanned. ' + (!full ? 'Your checklist for this shift is already done. Write a remark only if you want to add something, then press Finish patrol.' : S.checklist.some(function(it){ return it.shift; }) ? 'Answer each question and submit. This checklist is asked once per shift.' : 'Answer each question and submit.');
+  $('checkSub').textContent = (a.siteName ? a.siteName + ' – ' : '') + 'all ' + (a.total || '') + ' checkpoints scanned. ' + (!full ? 'Your checklist for this shift is already done. Write a remark only if you want to add something, then press Finish patrol.' : S.checklist.some(function(it){ return it.shift; }) ? 'Answer each question and submit. You can add a photo to any answer. This checklist is asked once per shift.' : 'Answer each question and submit.');
   var sec = '', h = '';
   (S.checklist || []).forEach(function(it){
     if (it.section !== sec) { sec = it.section; h += '<div class="sec">' + esc(sec) + '</div>'; }
@@ -695,11 +715,12 @@ function renderChecklist(){
     } else if (it.type === 'NUMBER') {
       h += '<input type="number" inputmode="decimal" class="inp">';
     } else if (it.type === 'PHOTO') {
-      h += '<input type="file" accept="image/*" capture="environment" class="ph"><img class="prev hidden">';
+      h += '';
     } else {
       h += '<textarea class="inp" placeholder="Type here"></textarea>';
     }
     if (it.type !== 'TEXT' && it.type !== 'PHOTO') h += '<textarea class="remark" placeholder="' + esc(/^REMARK:/i.test(it.options) ? it.options.slice(7).trim() : 'Remark – what did you find / what action taken?') + '"></textarea>';
+    if (it.type !== 'TEXT') h += '<div class="pic"><img class="prev hidden" alt="Photo for this answer"><label><span>📷 Add photo</span><input type="file" accept="image/*" capture="environment" class="ph hidden"></label><button type="button" class="nopic hidden">✕ Remove</button></div>';
     h += '</div>';
   });
   $('qs').innerHTML = h; $('eCheck').textContent = '';
@@ -711,8 +732,8 @@ function renderChecklist(){
     function setAns(v){
       S.answers[id].answer = v;
       var fl = isFlag(it, v);
-      if (rem) rem.classList.toggle('show', needNote(it, v) || !!rem.value);
-      return fl;
+      if (rem) rem.classList.toggle('show', needNote(it, v) || !!rem.value || !!S.answers[id].photo);
+      saveSoon(); return fl;
     }
     Array.prototype.forEach.call(q.querySelectorAll('.seg button'), function(b){
       b.onclick = function(){
@@ -721,28 +742,54 @@ function renderChecklist(){
       };
     });
     var inp = q.querySelector('.inp'); if (inp) inp.oninput = function(){ setAns(inp.value); };
-    if (rem) rem.oninput = function(){ S.answers[id].comment = rem.value; };
-    var ph = q.querySelector('.ph');
-    if (ph) ph.onchange = function(){
-      var f = ph.files[0]; if (!f) return;
-      shrink(f, function(url){ S.answers[id].photo = url; S.answers[id].answer = 'Photo'; var im = q.querySelector('img'); im.src = url; im.classList.remove('hidden'); });
-    };
+    if (rem) rem.oninput = function(){ S.answers[id].comment = rem.value; saveSoon(); };
+    var ph = q.querySelector('.ph'), ans = S.answers[id];
+    function drawPic(){
+      var im = q.querySelector('img.prev'), has = !!ans.photo;
+      if (has) im.src = ans.photo; else im.removeAttribute('src');
+      im.classList.toggle('hidden', !has); q.querySelector('.nopic').classList.toggle('hidden', !has);
+      q.querySelector('.pic label span').textContent = has ? '📷 Change' : '📷 Add photo';
+    }
+    if (ph) {
+      ph.onclick = function(e){
+        if (!ans.photo && picCount() >= MAX_PICS) { e.preventDefault(); toast('Up to ' + MAX_PICS + ' photos per checklist. Remove one first.', false); return; }
+        saveDraft();
+      };
+      ph.onchange = function(){
+        var f = ph.files[0]; if (!f) return; picBusy++;
+        shrink(f, function(url){
+          picBusy--; ph.value = '';
+          if (!url) { toast('This photo could not be read. Take it again.', false); return; }
+          ans.photo = url; if (it.type === 'PHOTO') ans.answer = 'Photo'; else setAns(ans.answer);
+          drawPic(); saveDraft();
+        });
+      };
+      q.querySelector('.nopic').onclick = function(){ ans.photo = ''; if (it.type === 'PHOTO') ans.answer = ''; else setAns(ans.answer); drawPic(); saveDraft(); };
+    }
+    // show again what was already filled in
+    if (rem && ans.comment) rem.value = ans.comment;
+    if (inp) inp.value = ans.answer || '';
+    if (ph && ans.photo) drawPic();
+    if (ans.answer) Array.prototype.forEach.call(q.querySelectorAll('.seg button'), function(b){ if (b.getAttribute('data-v') === ans.answer) b.click(); });
+    if (rem && (ans.photo || ans.comment)) rem.classList.add('show');
   });
 }
 function shrink(file, cb){
   var img = new Image(), rd = new FileReader();
   rd.onload = function(){ img.onload = function(){
-    var m = 1280, w = img.width, h = img.height, k = Math.min(1, m / Math.max(w, h));
+    var m = 1100, w = img.width, h = img.height, k = Math.min(1, m / Math.max(w, h));
     var c = document.createElement('canvas'); c.width = Math.round(w*k); c.height = Math.round(h*k);
-    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); cb(c.toDataURL('image/jpeg', 0.75));
-  }; img.src = rd.result; };
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); cb(c.toDataURL('image/jpeg', 0.65));
+  }; img.onerror = function(){ cb(''); }; img.src = rd.result; };
+  rd.onerror = function(){ cb(''); };
   rd.readAsDataURL(file);
 }
 function showDone(r){
-  $('doneTxt').innerHTML = r ? esc(r.points) + ' checkpoints · ' + esc(r.duration) + ' min · ' + esc(r.issues) + ' issue(s) reported<br><b>Patrol score ' + esc(r.score) + ' / 100</b>'
+  $('doneTxt').innerHTML = r ? esc(r.points) + ' checkpoints · ' + esc(r.duration) + ' min · ' + esc(r.issues) + ' issue(s) reported'
     : '<b>Saved on this phone.</b><br>It is sent automatically when the signal is back. Keep this page open or open it again later.';
 }
 $('bSubmit').onclick = function(){
+  if (picBusy) { $('eCheck').textContent = 'A photo is still being added. Try again in a moment.'; return; }
   var list = S.checklist || [];
   for (var i = 0; i < list.length; i++) {
     var it = list[i], a = S.answers[it.id] || {};
@@ -752,9 +799,9 @@ $('bSubmit').onclick = function(){
   $('eCheck').textContent = ''; $('bSubmit').disabled = true; spin(true);
   var payload = list.map(function(it){ return S.answers[it.id] || { id:it.id, answer:'' }; });
   var ev = newEvent('check', { answers:payload });
-  function keep(){ if (!store(ev)) throw new Error('This phone has no storage left for the checklist. Stay on this page and submit again with signal.'); return null; }
+  function keep(){ dropDraft(); if (!store(ev)) { saveDraft(); throw new Error('This phone has no storage left for the checklist. Stay on this page and submit again with signal.'); } return null; }
   (mustStore() ? Promise.resolve().then(keep) : api('apiSubmitChecklist', S.gid, S.pin, S.active.patrolId, payload, ev.id).catch(function(e){ if (e.net && S.offline) return keep(); throw e; })).then(function(r){
-    spin(false); $('bSubmit').disabled = false;
+    spin(false); $('bSubmit').disabled = false; dropDraft();
     showDone(r);
     if (list.some(function(it){ return it.shift; })) S.shiftDone = true;
     S.active = null; S.checklist = null; S.answers = {}; keepState();
