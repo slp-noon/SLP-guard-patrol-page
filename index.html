@@ -244,7 +244,7 @@ function drop(ids){ localStorage.setItem('slpp_q', JSON.stringify(loadQ().filter
 /* last known state, so the page can be reopened without signal */
 function keepState(){
   if (IN_GOOGLE || !S.guard) return;
-  try { localStorage.setItem('slpp_c', JSON.stringify({ gid:S.gid, pin:S.pin, guard:S.guard, site:S.site, dutyRequired:S.dutyRequired, duty:S.duty, active:S.active, checklist:S.checklist, shiftDone:S.shiftDone, offline:S.offline })); } catch(e){}
+  try { localStorage.setItem('slpp_c', JSON.stringify({ gid:S.gid, pin:S.pin, guard:S.guard, site:S.site, dutyRequired:S.dutyRequired, duty:S.duty, late:S.late, active:S.active, checklist:S.checklist, shiftDone:S.shiftDone, offline:S.offline })); } catch(e){}
 }
 function cached(gid, pin){ var c = readLS('slpp_c', null); return c && c.gid === gid && c.pin === pin && c.offline ? c : null; }
 function setNote(t){ try { localStorage.setItem('slpp_n', JSON.stringify(t)); } catch(e){} renderNet(); }
@@ -291,7 +291,7 @@ function sendUser(u){
 /* the server's view replaces the phone's once everything is sent; a checklist being filled in is not touched */
 function applyState(st){
   function on(v){ return !$(v).classList.contains('hidden'); }
-  S.active = st.active; S.duty = st.duty; S.shiftDone = !!st.shiftDone; if (st.checklist && !on('vCheck')) S.checklist = st.checklist;
+  S.active = st.active; S.duty = st.duty; S.late = st.late || null; S.shiftDone = !!st.shiftDone; if (st.checklist && !on('vCheck')) S.checklist = st.checklist;
   keepState(); renderDuty();
   var pending = S.active && S.active.status === 'Checklist pending';
   if (on('vScan')) { if (pending) { S.answers = {}; route(); } else renderProgress(); }
@@ -364,12 +364,14 @@ function login(gid, pin, silent){
     spin(false);
     S.offline = r.offline || null; S.shiftDone = !!r.shiftDone;
     S.gid = gid; S.pin = pin; S.guard = r.guard; S.active = r.active; S.checklist = r.checklist;
-    S.site = r.site || null; S.dutyRequired = !!r.dutyRequired; S.duty = r.duty || null;
+    S.site = r.site || null; S.dutyRequired = !!r.dutyRequired; S.duty = r.duty || null; S.late = r.late || null;
+    S.end = readLS('slpp_end', null); // Log out was pressed, the selfie is still missing
+    if (S.end && (S.end.gid !== r.guard.id || Date.now() - S.end.at > 2 * 3600000 || (S.duty && S.duty.id !== S.end.duty.id))) dropEnd();
     localStorage.setItem('slpp_g', JSON.stringify({ gid:gid, pin:pin }));
     $('who').innerHTML = esc(r.guard.name) + (S.site ? ' · ' + esc(S.site.id) : '') + '<br><a href="#" id="lo">Log out</a>';
     $('lo').onclick = function(e){
       e.preventDefault();
-      if (S.duty) { askEnd(); return; }
+      if (S.duty || S.end || openLate()) { askEnd(); return; }
       var n = loadQ().length;
       if (n && !confirm(n + ' record(s) are not sent yet. They stay on this phone and are sent when the signal is back. Without signal you cannot log in again. Log out?')) return;
       stopCam(); stopDutyCam(); localStorage.removeItem('slpp_g'); localStorage.removeItem('slpp_c'); dropDraft(); location.reload();
@@ -406,19 +408,23 @@ $('pin').addEventListener('keydown', function(e){ if (e.key === 'Enter') $('bLog
 
 /* ---------- screen routing */
 function route(){
+  if (S.end) { endScreen(); return; }
   if (S.active && S.active.status === 'Checklist pending' && S.checklist) { stopCam(); renderChecklist(); show('vCheck'); return; }
   if (S.active) { renderProgress(); show('vScan'); startCam(); return; }
   stopCam();
-  if (needDuty()) { goDuty(); return; }
+  if (needDuty()) { if (openLate()) endScreen(); else goDuty(); return; }
   show('vHome');
 }
 $('bStart').onclick = function(){
-  if (needDuty()) { goDuty(); return; }
+  if (needDuty()) { if (openLate()) endScreen(); else goDuty(); return; }
   S.active = null; renderProgress(); show('vScan'); startCam();
 };
 
 /* ---------- duty check-in: photo from the live camera only (no upload), must be taken just now */
 function needDuty(){ return S.dutyRequired && !(S.duty && new Date(S.duty.until) > new Date()); }
+/* the time of the shift is over, but it was never ended: the end selfie comes before anything new */
+function openLate(){ var d = S.duty || S.late, now = Date.now(), u = d ? +new Date(d.until) : 0; return u && u <= now && now - u < 4 * 3600000 ? d : null; }
+function dropEnd(){ S.end = null; try { localStorage.removeItem('slpp_end'); } catch(e){} }
 function hhmm(iso){ var d = new Date(iso); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
 function renderDuty(){
   $('bEndShift').classList.toggle('hidden', !S.duty);
@@ -427,9 +433,23 @@ function renderDuty(){
 /* ---------- end of shift: Log out asks for a live selfie with the ID card */
 function askEnd(){
   if (S.active) { toast('Your patrol is still open. Finish it, or end it early, before you end your shift.', false); return; }
+  if (S.end) { endScreen(); return; }
   if (!confirm('End your shift and log out? You will take a selfie holding your ID card.')) return;
+  // the end time is saved now; the selfie is added to it
+  var d = S.duty || openLate();
+  if (!IN_GOOGLE && d) {
+    if (store(newEvent('out', { first:true, duty:d.id, geo:S.geo }))) {
+      S.end = { gid:S.guard.id, duty:d, at:Date.now() }; try { localStorage.setItem('slpp_end', JSON.stringify(S.end)); } catch(e){}
+      sync();
+    }
+  }
+  endScreen();
+}
+function endScreen(){
+  var late = !S.end && openLate();
   dutyFront = true; dutyMode(true);
-  $('dutySub').textContent = 'Stand in front of the main gate or inside the warehouse. Hold your company ID card next to your face so the name can be read, and take a selfie now. Saved photos are not accepted.';
+  $('bDutyBack').classList.toggle('hidden', !!openLate() || !!(S.end && new Date(S.end.duty.until) <= new Date()));
+  $('dutySub').textContent = (S.end ? 'Your shift ended at ' + hhmm(new Date(S.end.at).toISOString()) + '. Your selfie is still missing. ' : late ? 'Your shift that started at ' + hhmm(late.since) + ' has not been ended yet. End it now. ' : '') + 'Stand in front of the main gate or inside the warehouse. Hold your company ID card next to your face so the name can be read, and take a selfie now. Saved photos are not accepted.';
   stopCam(); show('vDuty'); startDutyCam();
 }
 $('bEndShift').onclick = askEnd;
@@ -440,13 +460,18 @@ function dutyMode(end){
   $('bDutySend').textContent = end ? '✔ SUBMIT – END SHIFT' : '✔ SUBMIT – START DUTY';
   $('bDutyBack').classList.toggle('hidden', !end); $('bDutyNoPic').classList.add('hidden');
 }
-$('bDutyBack').onclick = function(){ stopDutyCam(); S.dutyShot = null; dutyMode(false); try { dutyFront = localStorage.getItem('slpp_front') === '1'; } catch(e){} route(); };
+$('bDutyBack').onclick = function(){
+  if (S.end) {
+    if (!store(newEvent('back', { duty:S.end.duty.id }))) { toast('This phone has no storage left. Free some space and try again.', false); return; }
+    S.duty = S.end.duty; dropEnd(); keepState(); renderDuty(); sync();
+  }
+  stopDutyCam(); S.dutyShot = null; dutyMode(false); try { dutyFront = localStorage.getItem('slpp_front') === '1'; } catch(e){} route(); };
 $('bDutyNoPic').onclick = function(){ if (confirm('End your shift without a photo? Your supervisor will see that the photo is missing.')) endShift('', S.dutyWhy || 'camera did not start'); };
 /* kept on the phone first, then sent, so a shift can also end where there is no signal */
 function endShift(photo, why){
-  var ev = newEvent('out', { photo:photo, geo:S.geo, reason:why || '', remark:$('endRemTxt').value.trim() }), at = hhmm(new Date(ev.at).toISOString());
+  var ev = newEvent('out', { duty:((S.end && S.end.duty) || S.duty || S.late || {}).id, photo:photo, geo:S.geo, reason:why || '', remark:$('endRemTxt').value.trim() }), at = hhmm(new Date(S.end ? S.end.at : ev.at).toISOString());
   function leave(msg){
-    stopDutyCam(); localStorage.removeItem('slpp_g'); localStorage.removeItem('slpp_c'); dropDraft();
+    stopDutyCam(); dropEnd(); localStorage.removeItem('slpp_g'); localStorage.removeItem('slpp_c'); dropDraft();
     try { sessionStorage.setItem('slpp_bye', msg); } catch(e){}
     location.reload();
   }
